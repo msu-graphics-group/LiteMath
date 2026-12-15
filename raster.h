@@ -14,7 +14,11 @@
 //   float4 kernelPS_Name(const Varyings& a_in) const;                                 // color of target 0; uint4 for a raw integer target
 //   Output kernelPS_Name(const Varyings& a_in) const;                                 // struct of float4/uint4: targets 0,1,...
 // Varyings are a struct of float types (float, float2, float3, float4), all fields are interpolated with perspective
-// correction. The vertex shader reads vertex data from members of the class by a_vertexId (vertex pulling).
+// correction. Data which must not be interpolated (integers: ids, indices, flags) are given in the second struct:
+//   float4 kernelVS_Name(uint32_t a_vertexId, Args... a_args, Varyings* a_out, FlatVaryings* a_flat) const;
+//   float4 kernelPS_Name(const Varyings& a_in, const FlatVaryings& a_flat) const;
+// all fields of FlatVaryings (int, uint, int2-4, uint2-4, also float types) are taken from the first vertex of a triangle
+// (Vulkan 'Flat' with the default provoking vertex), also for triangles produced by clipping. The vertex shader reads vertex data from members of the class by a_vertexId (vertex pulling).
 //
 // Conventions are the same as in Vulkan:
 //   * clip space: -w <= x,y <= w, 0 <= z <= w; NDC y = -1 is the top row of the image; LiteMath (OpenGL style)
@@ -208,6 +212,30 @@ namespace LiteRS
 
     struct NoVaryings { float unused; };   ///< varyings of a depth only pass
 
+    /// varyings of a vertex with data which are not interpolated (the second struct of 'VS(..., V* a_out, F* a_flat)')
+    template<typename V, typename F>
+    struct WithFlat
+    {
+      V attr; ///< interpolated
+      F flat; ///< not interpolated: value of the first vertex of a triangle
+    };
+
+    /// number of the first 4-byte words of varyings which are interpolated, the others are taken from the first vertex
+    template<typename T>             struct InterpolatedWords                 { enum { value = int(sizeof(T)/sizeof(float)) }; };
+    template<typename V, typename F> struct InterpolatedWords< WithFlat<V,F> > { enum { value = int(sizeof(V)/sizeof(float)) }; };
+
+    /// copies not interpolated words [InterpolatedWords, size) of varyings bit by bit (they are integers, not floats)
+    template<typename T>
+    static inline void CopyFlatWords(const T& a_src, T& a_dst)
+    {
+      const int first = InterpolatedWords<T>::value;
+      const int size  = int(sizeof(T)/sizeof(uint32_t));
+      const uint32_t* src = reinterpret_cast<const uint32_t*>(&a_src);
+      uint32_t*       dst = reinterpret_cast<uint32_t*>(&a_dst);
+      for(int k = first; k < size; k++)
+        dst[k] = src[k];
+    }
+
     static inline Rect Intersect(const Rect& a, const Rect& b)
     {
       return Rect{ std::max(a.x0, b.x0), std::max(a.y0, b.y0), std::min(a.x1, b.x1), std::min(a.y1, b.y1) };
@@ -315,7 +343,7 @@ namespace LiteRS
     template<typename V>
     static inline Vertex<V> Lerp(const Vertex<V>& a, const Vertex<V>& b, float t)
     {
-      constexpr int N = int(sizeof(V)/sizeof(float));
+      const int N = InterpolatedWords<V>::value;
       Vertex<V> res;
       res.pos = a.pos + (b.pos - a.pos)*t;
       const float* pa = reinterpret_cast<const float*>(&a.attr);
@@ -323,6 +351,7 @@ namespace LiteRS
       float*       pr = reinterpret_cast<float*>(&res.attr);
       for(int k = 0; k < N; k++)
         pr[k] = pa[k] + (pb[k] - pa[k])*t;
+      CopyFlatWords(a.attr, res.attr); // AssembleTriangle sets them from the first vertex of the input triangle
       return res;
     }
 
@@ -463,6 +492,8 @@ namespace LiteRS
 
       Vertex<V> poly[9];
       const int num = ClipTriangle(a_v0, a_v1, a_v2, poly);
+      for(int i = 0; i < num; i++)           // not interpolated data of all triangles are taken from the first vertex of the input triangle
+        CopyFlatWords(a_v0.attr, poly[i].attr);
       for(int i = 1; i + 1 < num; i++)
         if(SetupTriangle(poly[0], poly[i], poly[i + 1], a_tgt, tri))
           a_out.push_back(tri);
@@ -617,7 +648,7 @@ namespace LiteRS
     template<typename V>
     static inline void Interpolate(const Triangle<V>& t, float b0, float b1, float b2, V& a_res)
     {
-      constexpr int N = int(sizeof(V)/sizeof(float));
+      const int N = InterpolatedWords<V>::value;
       const float q0 = b0*t.invW[0];
       const float q1 = b1*t.invW[1];
       const float q2 = b2*t.invW[2];
@@ -629,6 +660,7 @@ namespace LiteRS
       float*       r  = reinterpret_cast<float*>(&a_res);
       for(int k = 0; k < N; k++)
         r[k] = p0*a0[k] + p1*a1[k] + p2*a2[k];
+      CopyFlatWords(t.attr[0], a_res); // attr[0] is the first vertex of the triangle (SetupTriangle keeps it at index 0)
     }
 
     static inline uint32_t PackRGBA8(float4 c)
@@ -751,7 +783,7 @@ namespace LiteRS
     template<typename V, typename PSFn>
     static void DrawVertexStream(Pipeline& a_pipe, const Vertex<V>* a_verts, const uint32_t* a_indices, uint32_t a_num, uint32_t a_indexBase, PSFn a_ps)
     {
-      static_assert(sizeof(V) % sizeof(float) == 0, "LiteRS: varyings must consist of float, float2, float3, float4 fields");
+      static_assert(sizeof(V) % sizeof(float) == 0, "LiteRS: varyings must consist of 4-byte types: float, float2-4 (interpolated) and int, uint, int2-4, uint2-4 (FlatVaryings)");
       const Target tgt = MakeTarget(a_pipe);
 
       auto shadePixel = [&](const Triangle<V>& tri, int x, int y, float b0, float b1, float b2)
@@ -883,6 +915,35 @@ namespace LiteRS
 
     template<typename... VSArgs>
     using VaryingsOf = typename std::remove_cv<typename std::remove_pointer<typename std::tuple_element<sizeof...(VSArgs) - 1, std::tuple<VSArgs...> >::type>::type>::type;
+
+    template<size_t I, typename... VSArgs>
+    using PointeeOf = typename std::remove_cv<typename std::remove_pointer<typename std::tuple_element<I, std::tuple<VSArgs...> >::type>::type>::type;
+
+    /**
+    \brief Calls of shaders with varyings 'VS(..., V* a_out)', 'PS(const V& a_in)' (FLAT is false) or with not interpolated data
+           'VS(..., V* a_out, F* a_flat)', 'PS(const V& a_in, const F& a_flat)' (FLAT is true); W is varyings of a vertex in the rasterizer.
+    */
+    template<bool FLAT, typename... VSArgs>
+    struct ShaderCalls
+    {
+      typedef VaryingsOf<VSArgs...> W;
+      enum { VARYING_ARGS = 1 };
+      template<typename C, typename VSFn, typename... A>
+      static float4 CallVS(const C* a_self, VSFn a_vs, W& a_out, A... a_args) { return (a_self->*a_vs)(a_args..., &a_out); }
+      template<typename C, typename PSFn>
+      static auto CallPS(const C* a_self, PSFn a_ps, const W& a_in) -> decltype((a_self->*a_ps)(a_in)) { return (a_self->*a_ps)(a_in); }
+    };
+
+    template<typename... VSArgs>
+    struct ShaderCalls<true, VSArgs...>
+    {
+      typedef WithFlat< PointeeOf<sizeof...(VSArgs) - 2, VSArgs...>, PointeeOf<sizeof...(VSArgs) - 1, VSArgs...> > W;
+      enum { VARYING_ARGS = 2 };
+      template<typename C, typename VSFn, typename... A>
+      static float4 CallVS(const C* a_self, VSFn a_vs, W& a_out, A... a_args) { return (a_self->*a_vs)(a_args..., &a_out.attr, &a_out.flat); }
+      template<typename C, typename PSFn>
+      static auto CallPS(const C* a_self, PSFn a_ps, const W& a_in) -> decltype((a_self->*a_ps)(a_in.attr, a_in.flat)) { return (a_self->*a_ps)(a_in.attr, a_in.flat); }
+    };
 
     template<size_t Offset, typename Tuple, size_t... I>
     auto SubTupleType(std::index_sequence<I...>) -> std::tuple<typename std::decay<typename std::tuple_element<Offset + I, Tuple>::type>::type...>;
@@ -1161,8 +1222,10 @@ namespace LiteRS
   /**
   \brief Draws a triangle list with vertex and pixel shaders given as member functions of the main class.
   \param a_self    -- 'this' of the main class
-  \param a_vs      -- vertex shader 'float4 VS(uint32_t a_vertexId, Args..., V* a_out) const', returns clip space position
-  \param a_ps      -- pixel shader  'float4 PS(const V& a_in) const' (or a struct of float4 for several color targets)
+  \param a_vs      -- vertex shader 'float4 VS(uint32_t a_vertexId, Args..., V* a_out) const', returns clip space position;
+                      'float4 VS(uint32_t a_vertexId, Args..., V* a_out, F* a_flat) const' also writes not interpolated data
+  \param a_ps      -- pixel shader  'float4 PS(const V& a_in) const' (or a struct of float4 for several color targets);
+                      'float4 PS(const V& a_in, const F& a_flat) const' gets F of the first vertex of a triangle
   \param a_vertNum -- number of vertices, vertex ids are 0, 1, ..., a_vertNum-1
   \param a_args    -- additional arguments of the vertex shader
   Shaders are const member functions: they are executed in parallel and can not change data of the class.
@@ -1172,13 +1235,14 @@ namespace LiteRS
   {
     if(a_pipe.backend != nullptr)
     {
-      const detail::UserArgsOf<sizeof...(VSArgs) - 2, VSArgs...> args(a_args...);
+      const detail::UserArgsOf<sizeof...(VSArgs) - 1 - (sizeof...(PSArgs) == 2 ? 2 : 1), VSArgs...> args(a_args...);
       if(a_pipe.backend->Draw(a_pipe, MakeShaderKey(a_vs), MakeShaderKey(a_ps), nullptr, a_vertNum, &args))
         return;
     }
-    using V = detail::VaryingsOf<VSArgs...>;
-    const auto verts = detail::RunVertexShader<V>(a_pipe, 0, a_vertNum, [&](uint32_t a_id, Vertex<V>& a_vert) { a_vert.pos = (a_self->*a_vs)(a_id, a_args..., &a_vert.attr); });
-    detail::DrawVertexStream(a_pipe, verts.data(), nullptr, a_vertNum, 0, [a_self, a_ps](const V& a_in) { return (a_self->*a_ps)(a_in); });
+    using Calls = detail::ShaderCalls<sizeof...(PSArgs) == 2, VSArgs...>; // PS(const V& a_in) or PS(const V& a_in, const F& a_flat)
+    using V     = typename Calls::W;
+    const auto verts = detail::RunVertexShader<V>(a_pipe, 0, a_vertNum, [&](uint32_t a_id, Vertex<V>& a_vert) { a_vert.pos = Calls::CallVS(a_self, a_vs, a_vert.attr, a_id, a_args...); });
+    detail::DrawVertexStream(a_pipe, verts.data(), nullptr, a_vertNum, 0, [a_self, a_ps](const V& a_in) { return Calls::CallPS(a_self, a_ps, a_in); });
   }
 
   /**
@@ -1211,17 +1275,18 @@ namespace LiteRS
   {
     if(a_pipe.backend != nullptr)
     {
-      const detail::UserArgsOf<sizeof...(VSArgs) - 2, VSArgs...> args(a_args...);
+      const detail::UserArgsOf<sizeof...(VSArgs) - 1 - (sizeof...(PSArgs) == 2 ? 2 : 1), VSArgs...> args(a_args...);
       if(a_pipe.backend->Draw(a_pipe, MakeShaderKey(a_vs), MakeShaderKey(a_ps), a_indices, a_indexNum, &args))
         return;
     }
-    using V = detail::VaryingsOf<VSArgs...>;
+    using Calls = detail::ShaderCalls<sizeof...(PSArgs) == 2, VSArgs...>; // PS(const V& a_in) or PS(const V& a_in, const F& a_flat)
+    using V     = typename Calls::W;
     uint32_t first, last;
     detail::IndexRange(a_indices, a_indexNum, first, last);
     if(a_indexNum == 0)
       return;
-    const auto verts = detail::RunVertexShader<V>(a_pipe, first, last - first + 1, [&](uint32_t a_id, Vertex<V>& a_vert) { a_vert.pos = (a_self->*a_vs)(a_id, a_args..., &a_vert.attr); });
-    detail::DrawVertexStream(a_pipe, verts.data(), a_indices, a_indexNum, first, [a_self, a_ps](const V& a_in) { return (a_self->*a_ps)(a_in); });
+    const auto verts = detail::RunVertexShader<V>(a_pipe, first, last - first + 1, [&](uint32_t a_id, Vertex<V>& a_vert) { a_vert.pos = Calls::CallVS(a_self, a_vs, a_vert.attr, a_id, a_args...); });
+    detail::DrawVertexStream(a_pipe, verts.data(), a_indices, a_indexNum, first, [a_self, a_ps](const V& a_in) { return Calls::CallPS(a_self, a_ps, a_in); });
   }
 
   /**
@@ -1259,14 +1324,15 @@ namespace LiteRS
   {
     if(a_pipe.backend != nullptr)
     {
-      const detail::InstancedUserArgsOf<sizeof...(VSArgs) - 3, VSArgs...> args(a_args...);
+      const detail::InstancedUserArgsOf<sizeof...(VSArgs) - 2 - (sizeof...(PSArgs) == 2 ? 2 : 1), VSArgs...> args(a_args...);
       if(a_pipe.backend->DrawInstanced(a_pipe, MakeShaderKey(a_vs), MakeShaderKey(a_ps), nullptr, a_vertNum, a_instNum, &args))
         return;
     }
-    using V = detail::VaryingsOf<VSArgs...>;
+    using Calls = detail::ShaderCalls<sizeof...(PSArgs) == 2, VSArgs...>; // PS(const V& a_in) or PS(const V& a_in, const F& a_flat)
+    using V     = typename Calls::W;
     detail::DrawInstancedStream<V>(a_pipe, nullptr, a_vertNum, a_instNum,
-                                   [&](uint32_t a_id, uint32_t a_inst, Vertex<V>& a_vert) { a_vert.pos = (a_self->*a_vs)(a_id, a_inst, a_args..., &a_vert.attr); },
-                                   [a_self, a_ps](const V& a_in) { return (a_self->*a_ps)(a_in); });
+                                   [&](uint32_t a_id, uint32_t a_inst, Vertex<V>& a_vert) { a_vert.pos = Calls::CallVS(a_self, a_vs, a_vert.attr, a_id, a_inst, a_args...); },
+                                   [a_self, a_ps](const V& a_in) { return Calls::CallPS(a_self, a_ps, a_in); });
   }
 
   /**
@@ -1299,14 +1365,15 @@ namespace LiteRS
   {
     if(a_pipe.backend != nullptr)
     {
-      const detail::InstancedUserArgsOf<sizeof...(VSArgs) - 3, VSArgs...> args(a_args...);
+      const detail::InstancedUserArgsOf<sizeof...(VSArgs) - 2 - (sizeof...(PSArgs) == 2 ? 2 : 1), VSArgs...> args(a_args...);
       if(a_pipe.backend->DrawInstanced(a_pipe, MakeShaderKey(a_vs), MakeShaderKey(a_ps), a_indices, a_indexNum, a_instNum, &args))
         return;
     }
-    using V = detail::VaryingsOf<VSArgs...>;
+    using Calls = detail::ShaderCalls<sizeof...(PSArgs) == 2, VSArgs...>; // PS(const V& a_in) or PS(const V& a_in, const F& a_flat)
+    using V     = typename Calls::W;
     detail::DrawInstancedStream<V>(a_pipe, a_indices, a_indexNum, a_instNum,
-                                   [&](uint32_t a_id, uint32_t a_inst, Vertex<V>& a_vert) { a_vert.pos = (a_self->*a_vs)(a_id, a_inst, a_args..., &a_vert.attr); },
-                                   [a_self, a_ps](const V& a_in) { return (a_self->*a_ps)(a_in); });
+                                   [&](uint32_t a_id, uint32_t a_inst, Vertex<V>& a_vert) { a_vert.pos = Calls::CallVS(a_self, a_vs, a_vert.attr, a_id, a_inst, a_args...); },
+                                   [a_self, a_ps](const V& a_in) { return Calls::CallPS(a_self, a_ps, a_in); });
   }
 
   /**
