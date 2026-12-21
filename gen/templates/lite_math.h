@@ -411,7 +411,6 @@ namespace LiteMath
     {
       struct { ushort x, y; };
       ushort   M[2];
-      uint64_t u64;
     };
   };
 
