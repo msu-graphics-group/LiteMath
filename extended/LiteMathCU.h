@@ -3804,14 +3804,21 @@ namespace LiteMath
   
   static LM_HD inline void InterlockedAdd(float& mem, float data) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    atomicAdd(&mem, data);
+    #else
     #ifdef _OPENMP
     #pragma omp atomic
     #endif
     mem += data;
+    #endif
   }
 
   static LM_HD inline void InterlockedAdd(float& mem, float data, float& a_res) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    a_res = atomicAdd(&mem, data);
+    #else
     #ifdef _OPENMP
     #pragma omp atomic capture
     {
@@ -3821,19 +3828,46 @@ namespace LiteMath
     #else
     a_res = mem;
     mem += data;
+    #endif
     #endif
   }
 
   static LM_HD inline void InterlockedAdd(double& mem, double data) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    #if !defined(__HIP_DEVICE_COMPILE__) && __CUDA_ARCH__ < 600
+    unsigned long long* pAddr = (unsigned long long*)&mem;
+    unsigned long long old = *pAddr, assumed;
+    do {
+      assumed = old;
+      old = atomicCAS(pAddr, assumed, __double_as_longlong(data + __longlong_as_double(assumed)));
+    } while (assumed != old);
+    #else
+    atomicAdd(&mem, data);
+    #endif
+    #else
     #ifdef _OPENMP
     #pragma omp atomic
     #endif
     mem += data;
+    #endif
   }
 
   static LM_HD inline void InterlockedAdd(double& mem, double data, double& a_res) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    #if !defined(__HIP_DEVICE_COMPILE__) && __CUDA_ARCH__ < 600
+    unsigned long long* pAddr = (unsigned long long*)&mem;
+    unsigned long long old = *pAddr, assumed;
+    do {
+      assumed = old;
+      old = atomicCAS(pAddr, assumed, __double_as_longlong(data + __longlong_as_double(assumed)));
+    } while (assumed != old);
+    a_res = __longlong_as_double(old);
+    #else
+    a_res = atomicAdd(&mem, data);
+    #endif
+    #else
     #ifdef _OPENMP
     #pragma omp atomic capture
     {
@@ -3843,19 +3877,27 @@ namespace LiteMath
     #else
     a_res = mem;
     mem += data;
+    #endif
     #endif
   }
 
   static LM_HD inline void InterlockedAdd(int& mem, int data) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    atomicAdd(&mem, data);
+    #else
     #ifdef _OPENMP
     #pragma omp atomic
     #endif
     mem += data;
+    #endif
   }
 
   static LM_HD inline void InterlockedAdd(int& mem, int data, int& a_res) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    a_res = atomicAdd(&mem, data);
+    #else
     #ifdef _OPENMP
     #pragma omp atomic capture
     {
@@ -3865,19 +3907,27 @@ namespace LiteMath
     #else
     a_res = mem;
     mem += data;
+    #endif
     #endif
   }
 
   static LM_HD inline void InterlockedAdd(uint& mem, uint data) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    atomicAdd(&mem, data);
+    #else
     #ifdef _OPENMP
     #pragma omp atomic
     #endif
     mem += data;
+    #endif
   }
 
   static LM_HD inline void InterlockedAdd(uint& mem, uint data, uint& a_res) 
   { 
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    a_res = atomicAdd(&mem, data);
+    #else
     #ifdef _OPENMP
     #pragma omp atomic capture
     {
@@ -3887,12 +3937,18 @@ namespace LiteMath
     #else
     a_res = mem;
     mem += data;
+    #endif
     #endif
   }
 
   // atomic add of 3 floats into 3 consecutive cells; each channel is atomic separately, not the whole triple
   static LM_HD inline void InterlockedAdd3f(float* pMem, int offset, float3 data)
   {
+    #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    atomicAdd(pMem + offset + 0, data.x);
+    atomicAdd(pMem + offset + 1, data.y);
+    atomicAdd(pMem + offset + 2, data.z);
+    #else
     #ifdef _OPENMP
     #pragma omp atomic
     #endif
@@ -3905,6 +3961,7 @@ namespace LiteMath
     #pragma omp atomic
     #endif
     pMem[offset+2] += data.z;
+    #endif
   }
 
   template<typename IndexType>
