@@ -1,5 +1,30 @@
 #pragma once
 
+## if CUDA
+// Generated from the same template as LiteMath.h: the same types with the same functions, all of them marked
+// __host__ __device__. LiteMath.h includes this file instead of its own code if CUDA_MATH is defined; define CUDA_MATH
+// for all files of a project which uses CUDA, then every LiteMath type has one definition in the whole program.
+// Without nvcc/hipcc (host compiler) the marks are empty and no CUDA header is included.
+#if defined(__CUDACC__) || defined(__HIPCC__)
+  #define LM_HD __host__ __device__
+#else
+  #define LM_HD
+#endif
+
+// Alignment of vector types is the same as of CUDA built-in types (vector_types.h): float2/int2/uint2 -- 8,
+// float4/int4/uint4/double2/double4 -- 16, ushort4 -- 8, ushort2/uchar4 -- 4. Then structs with LiteMath types have
+// the same layout as structs with CUDA types, and float4 is loaded by one 128-bit instruction. Define
+// LITEMATH_CU_PLAIN_LAYOUT (in all files) to get the layout of LiteMath.h without CUDA_MATH instead.
+#ifdef LITEMATH_CU_PLAIN_LAYOUT
+  #define LM_ALIGN4
+  #define LM_ALIGN8
+  #define LM_ALIGN16
+#else
+  #define LM_ALIGN4  alignas(4)
+  #define LM_ALIGN8  alignas(8)
+  #define LM_ALIGN16 alignas(16)
+#endif
+## else
 #ifdef __OPENCL_VERSION__
   #include "extended/LiteMathCL.h"  // if this file is included in OpenCL shaders 
   #ifndef __APPLE__
@@ -12,6 +37,7 @@
 #ifdef CUDA_MATH
   #include "extended/LiteMathCU.h"
 #else  
+## endif
 
 #include <cstdint>
 #include <cmath>
@@ -67,54 +93,54 @@ namespace LiteMath
   using std::sqrt;
   using std::abs;
 
-  template<typename T, typename U> static inline T bit_cast(U x) 
+  template<typename T, typename U> static {{HD}}inline T bit_cast(U x) 
   {
     T res; 
     memcpy((void*)&res, (void*)&x, sizeof(T)); // modern C++ allow only this way, speed ik ok, check assembly with godbolt
     return res; 
   }
 
-  static inline int as_int(float x) 
+  static {{HD}}inline int as_int(float x) 
   {
     int res; 
     memcpy((void*)&res, (void*)&x, sizeof(float)); // modern C++ allow only this way, speed ik ok, check assembly with godbolt
     return res; 
   }
 
-  static inline uint as_uint(float x) 
+  static {{HD}}inline uint as_uint(float x) 
   {
     uint res; 
     memcpy((void*)&res, (void*)&x, sizeof(float)); // modern C++ allow only this way, speed ik ok, check assembly with godbolt
     return res; 
   }
 
-  static inline float as_float(int x)
+  static {{HD}}inline float as_float(int x)
   {
     float res; 
     memcpy((void*)&res, (void*)&x, sizeof(float)); // modern C++ allow only this way, speed ik ok, check assembly with godbolt
     return res; 
   }
 
-  static inline int   as_int32(float x)  { return as_int(x);    }
-  static inline uint  as_uint32(float x) { return as_uint(x); }
-  static inline float as_float32(int x)  { return as_float(x);  }
+  static {{HD}}inline int   as_int32(float x)  { return as_int(x);    }
+  static {{HD}}inline uint  as_uint32(float x) { return as_uint(x); }
+  static {{HD}}inline float as_float32(int x)  { return as_float(x);  }
 
   #ifdef _MSC_VER
-  static inline unsigned short     bitCount16(unsigned short x)     { return __popcnt16(x); }
-  static inline unsigned int       bitCount32(unsigned int x)       { return __popcnt(x); }
-  static inline unsigned int       bitCount  (unsigned int x)       { return __popcnt(x); }
-  static inline unsigned long long bitCount64(unsigned long long x) { return __popcnt64(x); }
+  static {{HD}}inline unsigned short     bitCount16(unsigned short x)     { return __popcnt16(x); }
+  static {{HD}}inline unsigned int       bitCount32(unsigned int x)       { return __popcnt(x); }
+  static {{HD}}inline unsigned int       bitCount  (unsigned int x)       { return __popcnt(x); }
+  static {{HD}}inline unsigned long long bitCount64(unsigned long long x) { return __popcnt64(x); }
   #else
-  static inline unsigned short     bitCount16(unsigned short x)     { return __builtin_popcount((unsigned int)(x)); }
-  static inline unsigned int       bitCount32(unsigned int x)       { return __builtin_popcount(x); }
-  static inline unsigned int       bitCount  (unsigned int x)       { return __builtin_popcount(x); }
-  static inline unsigned long long bitCount64(unsigned long long x) { return __builtin_popcountll(x); }
+  static {{HD}}inline unsigned short     bitCount16(unsigned short x)     { return __builtin_popcount((unsigned int)(x)); }
+  static {{HD}}inline unsigned int       bitCount32(unsigned int x)       { return __builtin_popcount(x); }
+  static {{HD}}inline unsigned int       bitCount  (unsigned int x)       { return __builtin_popcount(x); }
+  static {{HD}}inline unsigned long long bitCount64(unsigned long long x) { return __builtin_popcountll(x); }
   #endif
 
-  static inline double clamp(double u, double a, double b) { return std::min(std::max(a, u), b); }
-  static inline float clamp(float u, float a, float b) { return std::min(std::max(a, u), b); }
-  static inline uint  clamp(uint u,  uint a,  uint b)  { return std::min(std::max(a, u), b); }
-  static inline int   clamp(int u,   int a,   int b)   { return std::min(std::max(a, u), b); }
+  static {{HD}}inline double clamp(double u, double a, double b) { return std::min(std::max(a, u), b); }
+  static {{HD}}inline float clamp(float u, float a, float b) { return std::min(std::max(a, u), b); }
+  static {{HD}}inline uint  clamp(uint u,  uint a,  uint b)  { return std::min(std::max(a, u), b); }
+  static {{HD}}inline int   clamp(int u,   int a,   int b)   { return std::min(std::max(a, u), b); }
 
   inline float rnd(float s, float e)
   {
@@ -122,38 +148,38 @@ namespace LiteMath
     return s + t*(e - s);
   }
   
-  template<typename T> inline T SQR(T x) { return x * x; }
+  template<typename T> {{HD}}inline T SQR(T x) { return x * x; }
 
-  static inline float  lerp(float u, float v, float t) { return u + t * (v - u);  } 
-  static inline float  mix (float u, float v, float t) { return u + t * (v - u);  } 
-  static inline float  dot (float a, float b)          { return a*b;  } 
+  static {{HD}}inline float  lerp(float u, float v, float t) { return u + t * (v - u);  } 
+  static {{HD}}inline float  mix (float u, float v, float t) { return u + t * (v - u);  } 
+  static {{HD}}inline float  dot (float a, float b)          { return a*b;  } 
 
-  static inline float smoothstep(float edge0, float edge1, float x)
+  static {{HD}}inline float smoothstep(float edge0, float edge1, float x)
   {
     float  tVal = (x - edge0) / (edge1 - edge0);
     float  t    = std::min(std::max(tVal, 0.0f), 1.0f); 
     return t * t * (3.0f - 2.0f * t);
   }
 
-  static inline float fract(float x)        { return x - std::floor(x); }
-  static inline float mod(float x, float y) { return x - y * std::floor(x/y); }
-  static inline float sign(float x) // TODO: on some architectures we can try to effitiently check sign bit       
+  static {{HD}}inline float fract(float x)        { return x - std::floor(x); }
+  static {{HD}}inline float mod(float x, float y) { return x - y * std::floor(x/y); }
+  static {{HD}}inline float sign(float x) // TODO: on some architectures we can try to effitiently check sign bit       
   { 
     if(x == 0.0f)     return 0.0f;
     else if(x < 0.0f) return -1.0f;
     else              return +1.0f;
   } 
-  static inline double sign(double x) // TODO: on some architectures we can try to effitiently check sign bit       
+  static {{HD}}inline double sign(double x) // TODO: on some architectures we can try to effitiently check sign bit       
   { 
     if(x == 0.0)     return 0.0;
     else if(x < 0.0) return -1.0;
     else             return +1.0;
   } 
   
-  static inline float inversesqrt(float x) { return 1.0f/std::sqrt(x); }
-  static inline float rcp(float x)         { return 1.0f/x; }
+  static {{HD}}inline float inversesqrt(float x) { return 1.0f/std::sqrt(x); }
+  static {{HD}}inline float rcp(float x)         { return 1.0f/x; }
 
-  static inline int sign(int x) // TODO: on some architectures we can try to effitiently check sign bit       
+  static {{HD}}inline int sign(int x) // TODO: on some architectures we can try to effitiently check sign bit       
   { 
     if(x == 0)     return 0;
     else if(x < 0) return -1;
@@ -171,17 +197,17 @@ namespace LiteMath
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-  struct {{Test.Type}}
+  struct {{Test.CudaAlign}}{{Test.Type}}
   {
-    inline {{Test.Type}}() :{% for Coord in Test.XYZW %} {{Coord}}(0){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
-    inline {{Test.Type}}({% for Coord in Test.XYZW %}{{Test.TypeS}} a_{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}) :{% for Coord in Test.XYZW %} {{Coord}}(a_{{Coord}}){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
-    inline explicit {{Test.Type}}({{Test.TypeS}} a_val) :{% for Coord in Test.XYZW %} {{Coord}}(a_val){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
-    inline explicit {{Test.Type}}(const {{Test.TypeS}} a[{{Test.VecLen}}]) :{% for Coord in Test.XYZW %} {{Coord}}(a[{{loop.index}}]){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
+    {{HD}}inline {{Test.Type}}() :{% for Coord in Test.XYZW %} {{Coord}}(0){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
+    {{HD}}inline {{Test.Type}}({% for Coord in Test.XYZW %}{{Test.TypeS}} a_{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}) :{% for Coord in Test.XYZW %} {{Coord}}(a_{{Coord}}){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
+    {{HD}}inline explicit {{Test.Type}}({{Test.TypeS}} a_val) :{% for Coord in Test.XYZW %} {{Coord}}(a_val){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
+    {{HD}}inline explicit {{Test.Type}}(const {{Test.TypeS}} a[{{Test.VecLen}}]) :{% for Coord in Test.XYZW %} {{Coord}}(a[{{loop.index}}]){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {}
     {% for TypeFrom in Test.TypesCV %}
-    inline explicit {{Test.Type}}({{TypeFrom}}{{Test.VecLen}} a); {% endfor %}
+    {{HD}}inline explicit {{Test.Type}}({{TypeFrom}}{{Test.VecLen}} a); {% endfor %}
     
-    inline {{Test.TypeS}}& operator[](int i)       { return M[i]; }
-    inline {{Test.TypeS}}  operator[](int i) const { return M[i]; }
+    {{HD}}inline {{Test.TypeS}}& operator[](int i)       { return M[i]; }
+    {{HD}}inline {{Test.TypeS}}  operator[](int i) const { return M[i]; }
 
     union
     {
@@ -195,137 +221,137 @@ namespace LiteMath
     };
   };
 
-  static inline {{Test.Type}} operator+({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} + b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator-({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} - b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator*({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} * b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator/({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} / b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator+({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} + b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator-({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} - b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator*({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} * b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator/({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} / b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
 
-  static inline {{Test.Type}} operator * ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} * b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator / ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} / b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator * ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a * b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator / ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a / b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator * ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} * b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator / ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} / b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator * ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a * b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator / ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a / b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
 
-  static inline {{Test.Type}} operator + ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} + b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator - ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} - b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator + ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a + b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator - ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a - b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator - ({{Test.TypeC}} a)                   { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}-a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator + ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} + b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator - ({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a.{{Coord}} - b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator + ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a + b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator - ({{Test.TypeS}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}a - b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator - ({{Test.TypeC}} a)                   { return {{Test.Type}}{{OPN}} {% for Coord in Test.XYZW %}-a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
 
-  static inline {{Test.Type}}& operator *= ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} *= b.{{Coord}}; {% endfor %} return a; }
-  static inline {{Test.Type}}& operator /= ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} /= b.{{Coord}}; {% endfor %} return a; }
-  static inline {{Test.Type}}& operator *= ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} *= b; {% endfor %} return a; }
-  static inline {{Test.Type}}& operator /= ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} /= b; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator *= ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} *= b.{{Coord}}; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator /= ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} /= b.{{Coord}}; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator *= ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} *= b; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator /= ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} /= b; {% endfor %} return a; }
 
-  static inline {{Test.Type}}& operator += ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} += b.{{Coord}}; {% endfor %} return a; }
-  static inline {{Test.Type}}& operator -= ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} -= b.{{Coord}}; {% endfor %} return a; }
-  static inline {{Test.Type}}& operator += ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} += b; {% endfor %} return a; }
-  static inline {{Test.Type}}& operator -= ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} -= b; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator += ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} += b.{{Coord}}; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator -= ({{Test.Type}}& a, {{Test.TypeC}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} -= b.{{Coord}}; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator += ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} += b; {% endfor %} return a; }
+  static {{HD}}inline {{Test.Type}}& operator -= ({{Test.Type}}& a, {{Test.TypeS}} b) { {% for Coord in Test.XYZW %}a.{{Coord}} -= b; {% endfor %} return a; }
 
-  static inline uint{{Test.VecLen}} operator> ({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} >  b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline uint{{Test.VecLen}} operator< ({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} <  b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline uint{{Test.VecLen}} operator>=({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} >= b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline uint{{Test.VecLen}} operator<=({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} <= b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline uint{{Test.VecLen}} operator==({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} == b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline uint{{Test.VecLen}} operator!=({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} != b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline uint{{Test.VecLen}} operator> ({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} >  b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline uint{{Test.VecLen}} operator< ({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} <  b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline uint{{Test.VecLen}} operator>=({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} >= b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline uint{{Test.VecLen}} operator<=({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} <= b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline uint{{Test.VecLen}} operator==({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} == b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline uint{{Test.VecLen}} operator!=({{Test.TypeC}} a, {{Test.TypeC}} b) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} != b.{{Coord}} ? 0xFFFFFFFF : 0{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
   {% if not Test.IsFloat %} 
-  static inline {{Test.Type}} operator& ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} & b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator| ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} | b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator~ ({{Test.TypeC}} a)                { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}~a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator>>({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} >> b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} operator<<({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} << b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator& ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} & b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator| ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} | b.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator~ ({{Test.TypeC}} a)                { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}~a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator>>({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} >> b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} operator<<({{Test.TypeC}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord}} << b{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
  
-  static inline bool all_of({{Test.TypeC}} a) { return ({% for Coord in Test.XYZW %}a.{{Coord}} != 0{% if loop.index1 != Test.VecLen %} && {% endif %}{% endfor %}); } 
-  static inline bool any_of({{Test.TypeC}} a) { return ({% for Coord in Test.XYZW %}a.{{Coord}} != 0{% if loop.index1 != Test.VecLen %} || {% endif %}{% endfor %}); } 
+  static {{HD}}inline bool all_of({{Test.TypeC}} a) { return ({% for Coord in Test.XYZW %}a.{{Coord}} != 0{% if loop.index1 != Test.VecLen %} && {% endif %}{% endfor %}); } 
+  static {{HD}}inline bool any_of({{Test.TypeC}} a) { return ({% for Coord in Test.XYZW %}a.{{Coord}} != 0{% if loop.index1 != Test.VecLen %} || {% endif %}{% endfor %}); } 
  
   {% endif %}
-  static inline void store  ({{Test.TypeS}}* p, {{Test.TypeC}} a_val) { memcpy((void*)p, (void*)&a_val, sizeof({{Test.TypeS}})*{{Test.VecLen}}); }
-  static inline void store_u({{Test.TypeS}}* p, {{Test.TypeC}} a_val) { memcpy((void*)p, (void*)&a_val, sizeof({{Test.TypeS}})*{{Test.VecLen}}); }  
+  static {{HD}}inline void store  ({{Test.TypeS}}* p, {{Test.TypeC}} a_val) { memcpy((void*)p, (void*)&a_val, sizeof({{Test.TypeS}})*{{Test.VecLen}}); }
+  static {{HD}}inline void store_u({{Test.TypeS}}* p, {{Test.TypeC}} a_val) { memcpy((void*)p, (void*)&a_val, sizeof({{Test.TypeS}})*{{Test.VecLen}}); }  
 
 
-  static inline {{Test.Type}} min  ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::min(a.{{Coord}}, b.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} max  ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::max(a.{{Coord}}, b.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} clamp({{Test.TypeC}} u, {{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}clamp(u.{{Coord}}, a.{{Coord}}, b.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} clamp({{Test.TypeC}} u, {{Test.TypeS}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}clamp(u.{{Coord}}, a, b){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} min  ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::min(a.{{Coord}}, b.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} max  ({{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::max(a.{{Coord}}, b.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} clamp({{Test.TypeC}} u, {{Test.TypeC}} a, {{Test.TypeC}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}clamp(u.{{Coord}}, a.{{Coord}}, b.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} clamp({{Test.TypeC}} u, {{Test.TypeS}} a, {{Test.TypeS}} b) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}clamp(u.{{Coord}}, a, b){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
   {% if Test.IsSigned %}
-  static inline {{Test.Type}} abs ({{Test.TypeC}} a) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::abs(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; } 
-  static inline {{Test.Type}} sign({{Test.TypeC}} a) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}sign(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} abs ({{Test.TypeC}} a) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::abs(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; } 
+  static {{HD}}inline {{Test.Type}} sign({{Test.TypeC}} a) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}sign(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
   {% endif %}{% if Test.IsFloat %}
-  static inline {{Test.Type}} lerp({{Test.TypeC}} a, {{Test.TypeC}} b, {{Test.TypeS}} t) { return a + t * (b - a); }
-  static inline {{Test.Type}} mix ({{Test.TypeC}} a, {{Test.TypeC}} b, {{Test.TypeS}} t) { return a + t * (b - a); }
-  static inline {{Test.Type}} floor({{Test.TypeC}} a)                { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::floor(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} ceil({{Test.TypeC}} a)                 { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::ceil(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} rcp ({{Test.TypeC}} a)                 { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}1.0f/a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} mod ({{Test.TypeC}} x, {{Test.TypeC}} y) { return x - y * floor(x/y); }
-  static inline {{Test.Type}} fract({{Test.TypeC}} x)                { return x - floor(x); }
-  static inline {{Test.Type}} sqrt({{Test.TypeC}} a)                 { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::sqrt(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline {{Test.Type}} inversesqrt({{Test.TypeC}} a)          { return 1.0f/sqrt(a); }
+  static {{HD}}inline {{Test.Type}} lerp({{Test.TypeC}} a, {{Test.TypeC}} b, {{Test.TypeS}} t) { return a + t * (b - a); }
+  static {{HD}}inline {{Test.Type}} mix ({{Test.TypeC}} a, {{Test.TypeC}} b, {{Test.TypeS}} t) { return a + t * (b - a); }
+  static {{HD}}inline {{Test.Type}} floor({{Test.TypeC}} a)                { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::floor(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} ceil({{Test.TypeC}} a)                 { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::ceil(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} rcp ({{Test.TypeC}} a)                 { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}1.0f/a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} mod ({{Test.TypeC}} x, {{Test.TypeC}} y) { return x - y * floor(x/y); }
+  static {{HD}}inline {{Test.Type}} fract({{Test.TypeC}} x)                { return x - floor(x); }
+  static {{HD}}inline {{Test.Type}} sqrt({{Test.TypeC}} a)                 { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}std::sqrt(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} inversesqrt({{Test.TypeC}} a)          { return 1.0f/sqrt(a); }
   {% endif %}  
-  static inline  {{Test.TypeS}} dot({{Test.TypeC}} a, {{Test.TypeC}} b)  { return {% for Coord in Test.XYZW %}a.{{Coord}}*b.{{Coord}}{% if loop.index1 != Test.VecLen %} + {% endif %}{% endfor %}; }
+  static {{HD}}inline  {{Test.TypeS}} dot({{Test.TypeC}} a, {{Test.TypeC}} b)  { return {% for Coord in Test.XYZW %}a.{{Coord}}*b.{{Coord}}{% if loop.index1 != Test.VecLen %} + {% endif %}{% endfor %}; }
   {% if Test.IsFloat %}
-  static inline  {{Test.TypeS}} length({{Test.TypeC}} a) { return std::sqrt(dot(a,a)); }
-  static inline  {{Test.Type}} normalize({{Test.TypeC}} a) { {{Test.TypeS}} lenInv = {{Test.TypeS}}(1)/length(a); return a*lenInv; }
+  static {{HD}}inline  {{Test.TypeS}} length({{Test.TypeC}} a) { return std::sqrt(dot(a,a)); }
+  static {{HD}}inline  {{Test.Type}} normalize({{Test.TypeC}} a) { {{Test.TypeS}} lenInv = {{Test.TypeS}}(1)/length(a); return a*lenInv; }
   {% endif %}
   {% if Test.VecLen == 4 %}
-  static inline {{Test.TypeS}}  dot3({{Test.TypeC}} a, {{Test.TypeC}} b)  { return a.x*b.x + a.y*b.y + a.z*b.z; }
-  static inline {{Test.TypeS}}  dot4({{Test.TypeC}} a, {{Test.TypeC}} b)  { return dot(a,b); } {% if Test.IsFloat %}
-  static inline {{Test.TypeS}}  dot3f({{Test.TypeC}} a, {{Test.TypeC}} b) { return dot3(a,b); }
-  static inline {{Test.TypeS}}  dot4f({{Test.TypeC}} a, {{Test.TypeC}} b) { return dot(a,b); }
-  static inline {{Test.Type}} dot3v({{Test.TypeC}} a, {{Test.TypeC}} b) { {{Test.TypeS}} res = dot3(a,b); return {{Test.Type}}(res); }
-  static inline {{Test.Type}} dot4v({{Test.TypeC}} a, {{Test.TypeC}} b) { {{Test.TypeS}} res = dot(a,b);  return {{Test.Type}}(res); }
+  static {{HD}}inline {{Test.TypeS}}  dot3({{Test.TypeC}} a, {{Test.TypeC}} b)  { return a.x*b.x + a.y*b.y + a.z*b.z; }
+  static {{HD}}inline {{Test.TypeS}}  dot4({{Test.TypeC}} a, {{Test.TypeC}} b)  { return dot(a,b); } {% if Test.IsFloat %}
+  static {{HD}}inline {{Test.TypeS}}  dot3f({{Test.TypeC}} a, {{Test.TypeC}} b) { return dot3(a,b); }
+  static {{HD}}inline {{Test.TypeS}}  dot4f({{Test.TypeC}} a, {{Test.TypeC}} b) { return dot(a,b); }
+  static {{HD}}inline {{Test.Type}} dot3v({{Test.TypeC}} a, {{Test.TypeC}} b) { {{Test.TypeS}} res = dot3(a,b); return {{Test.Type}}(res); }
+  static {{HD}}inline {{Test.Type}} dot4v({{Test.TypeC}} a, {{Test.TypeC}} b) { {{Test.TypeS}} res = dot(a,b);  return {{Test.Type}}(res); }
   {% if Test.IsFloat %}
-  static inline {{Test.TypeS}} length3({{Test.TypeC}} a)  { return std::sqrt(dot3(a,a)); }
-  static inline {{Test.TypeS}} length3f({{Test.TypeC}} a) { return std::sqrt(dot3(a,a)); }
-  static inline {{Test.TypeS}} length4({{Test.TypeC}} a)  { return std::sqrt(dot4(a,a)); }
-  static inline {{Test.TypeS}} length4f({{Test.TypeC}} a) { return std::sqrt(dot4(a,a)); }
-  static inline {{Test.Type}} length3v({{Test.TypeC}} a) { {{Test.TypeS}} res = std::sqrt(dot3(a,a)); return {{Test.Type}}(res); }
-  static inline {{Test.Type}} length4v({{Test.TypeC}} a) { {{Test.TypeS}} res = std::sqrt(dot4(a,a)); return {{Test.Type}}(res); }
-  static inline {{Test.Type}} normalize3({{Test.TypeC}} a) { {{Test.TypeS}} lenInv = {{Test.TypeS}}(1)/length3(a); return a*lenInv; }
+  static {{HD}}inline {{Test.TypeS}} length3({{Test.TypeC}} a)  { return std::sqrt(dot3(a,a)); }
+  static {{HD}}inline {{Test.TypeS}} length3f({{Test.TypeC}} a) { return std::sqrt(dot3(a,a)); }
+  static {{HD}}inline {{Test.TypeS}} length4({{Test.TypeC}} a)  { return std::sqrt(dot4(a,a)); }
+  static {{HD}}inline {{Test.TypeS}} length4f({{Test.TypeC}} a) { return std::sqrt(dot4(a,a)); }
+  static {{HD}}inline {{Test.Type}} length3v({{Test.TypeC}} a) { {{Test.TypeS}} res = std::sqrt(dot3(a,a)); return {{Test.Type}}(res); }
+  static {{HD}}inline {{Test.Type}} length4v({{Test.TypeC}} a) { {{Test.TypeS}} res = std::sqrt(dot4(a,a)); return {{Test.Type}}(res); }
+  static {{HD}}inline {{Test.Type}} normalize3({{Test.TypeC}} a) { {{Test.TypeS}} lenInv = {{Test.TypeS}}(1)/length3(a); return a*lenInv; }
   {% endif %} {% endif %} {% endif %}
-  static inline {{Test.Type}} blend({{Test.TypeC}} a, {{Test.TypeC}} b, const uint{{Test.VecLen}} mask) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}(mask.{{Coord}} == 0) ? b.{{Coord}} : a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} blend({{Test.TypeC}} a, {{Test.TypeC}} b, const uint{{Test.VecLen}} mask) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}(mask.{{Coord}} == 0) ? b.{{Coord}} : a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
   {% for Coord in Test.XYZW %}
-  static inline {{Test.TypeS}} extract_{{loop.index}}({{Test.TypeC}} a) { return a.{{Coord}}; } {% endfor %}
+  static {{HD}}inline {{Test.TypeS}} extract_{{loop.index}}({{Test.TypeC}} a) { return a.{{Coord}}; } {% endfor %}
   {% for Coord2 in Test.XYZW %}
-  static inline {{Test.Type}} splat_{{loop.index}}({{Test.TypeC}} a) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord2}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; } {% endfor %}
+  static {{HD}}inline {{Test.Type}} splat_{{loop.index}}({{Test.TypeC}} a) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}a.{{Coord2}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; } {% endfor %}
   {% if Test.VecLen == 4 %}
-  static inline {{Test.TypeS}} hmin({{Test.TypeC}} a)  { return std::min(std::min(a.x, a.y), std::min(a.z, a.w) ); }
-  static inline {{Test.TypeS}} hmax({{Test.TypeC}} a)  { return std::max(std::max(a.x, a.y), std::max(a.z, a.w) ); }
-  static inline {{Test.TypeS}} hmin3({{Test.TypeC}} a) { return std::min(a.x, std::min(a.y, a.z) ); }
-  static inline {{Test.TypeS}} hmax3({{Test.TypeC}} a) { return std::max(a.x, std::max(a.y, a.z) ); }
+  static {{HD}}inline {{Test.TypeS}} hmin({{Test.TypeC}} a)  { return std::min(std::min(a.x, a.y), std::min(a.z, a.w) ); }
+  static {{HD}}inline {{Test.TypeS}} hmax({{Test.TypeC}} a)  { return std::max(std::max(a.x, a.y), std::max(a.z, a.w) ); }
+  static {{HD}}inline {{Test.TypeS}} hmin3({{Test.TypeC}} a) { return std::min(a.x, std::min(a.y, a.z) ); }
+  static {{HD}}inline {{Test.TypeS}} hmax3({{Test.TypeC}} a) { return std::max(a.x, std::max(a.y, a.z) ); }
 
-  static inline {{Test.Type}} shuffle_xzyw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.x, a.z, a.y, a.w{{CLS}}; }
-  static inline {{Test.Type}} shuffle_yxzw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.x, a.z, a.w{{CLS}}; }
-  static inline {{Test.Type}} shuffle_yzxw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.z, a.x, a.w{{CLS}}; }
-  static inline {{Test.Type}} shuffle_zxyw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.x, a.y, a.w{{CLS}}; }
-  static inline {{Test.Type}} shuffle_zyxw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.y, a.x, a.w{{CLS}}; }
-  static inline {{Test.Type}} shuffle_xyxy({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.x, a.y, a.x, a.y{{CLS}}; }
-  static inline {{Test.Type}} shuffle_zwzw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.w, a.z, a.w{{CLS}}; }
-  static inline {{Test.Type}} cross3({{Test.TypeC}} a, {{Test.TypeC}} b) 
+  static {{HD}}inline {{Test.Type}} shuffle_xzyw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.x, a.z, a.y, a.w{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_yxzw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.x, a.z, a.w{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_yzxw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.z, a.x, a.w{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_zxyw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.x, a.y, a.w{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_zyxw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.y, a.x, a.w{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_xyxy({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.x, a.y, a.x, a.y{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_zwzw({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.w, a.z, a.w{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} cross3({{Test.TypeC}} a, {{Test.TypeC}} b) 
   {
     const {{Test.Type}} a_yzx = shuffle_yzxw(a);
     const {{Test.Type}} b_yzx = shuffle_yzxw(b);
     return shuffle_yzxw(a*b_yzx - a_yzx*b);
   }
-  static inline {{Test.Type}} cross({{Test.TypeC}} a, {{Test.TypeC}} b) { return cross3(a,b); }
+  static {{HD}}inline {{Test.Type}} cross({{Test.TypeC}} a, {{Test.TypeC}} b) { return cross3(a,b); }
   {% else if Test.VecLen == 3 %}
-  static inline {{Test.TypeS}} hmin({{Test.TypeC}} a) { return std::min(a.x, std::min(a.y, a.z) ); }
-  static inline {{Test.TypeS}} hmax({{Test.TypeC}} a) { return std::max(a.x, std::max(a.y, a.z) ); }
+  static {{HD}}inline {{Test.TypeS}} hmin({{Test.TypeC}} a) { return std::min(a.x, std::min(a.y, a.z) ); }
+  static {{HD}}inline {{Test.TypeS}} hmax({{Test.TypeC}} a) { return std::max(a.x, std::max(a.y, a.z) ); }
 
-  static inline {{Test.Type}} shuffle_xzy({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.x, a.z, a.y{{CLS}}; }
-  static inline {{Test.Type}} shuffle_yxz({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.x, a.z{{CLS}}; }
-  static inline {{Test.Type}} shuffle_yzx({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.z, a.x{{CLS}}; }
-  static inline {{Test.Type}} shuffle_zxy({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.x, a.y{{CLS}}; }
-  static inline {{Test.Type}} shuffle_zyx({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.y, a.x{{CLS}}; }
-  static inline {{Test.Type}} cross({{Test.TypeC}} a, {{Test.TypeC}} b) 
+  static {{HD}}inline {{Test.Type}} shuffle_xzy({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.x, a.z, a.y{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_yxz({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.x, a.z{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_yzx({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.z, a.x{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_zxy({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.x, a.y{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_zyx({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.z, a.y, a.x{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} cross({{Test.TypeC}} a, {{Test.TypeC}} b) 
   {
     const {{Test.Type}} a_yzx = shuffle_yzx(a);
     const {{Test.Type}} b_yzx = shuffle_yzx(b);
     return shuffle_yzx(a*b_yzx - a_yzx*b);
   }
   {% else if Test.VecLen == 2 %}
-  static inline {{Test.TypeS}} hmin({{Test.TypeC}} a) { return std::min(a.x, a.y); }
-  static inline {{Test.TypeS}} hmax({{Test.TypeC}} a) { return std::max(a.x, a.y); }
+  static {{HD}}inline {{Test.TypeS}} hmin({{Test.TypeC}} a) { return std::min(a.x, a.y); }
+  static {{HD}}inline {{Test.TypeS}} hmax({{Test.TypeC}} a) { return std::max(a.x, a.y); }
 
-  static inline {{Test.Type}} shuffle_yx({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.x{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} shuffle_yx({{Test.Type}} a) { return {{Test.Type}}{{OPN}}a.y, a.x{{CLS}}; }
   {% endif %} 
 
 ## endfor
@@ -336,16 +362,16 @@ namespace LiteMath
 ## for Tests in AllTests
 ## for Test  in Tests.Tests
   {% for TypeFrom in Test.TypesCV %}
-  inline {{Test.Type}}::{{Test.Type}}({{TypeFrom}}{{Test.VecLen}} a) :{% for Coord in Test.XYZW %} {{Coord}}({{Test.TypeS}}(a[{{loop.index}}])){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {} {% endfor %}
+  {{HD}}inline {{Test.Type}}::{{Test.Type}}({{TypeFrom}}{{Test.VecLen}} a) :{% for Coord in Test.XYZW %} {{Coord}}({{Test.TypeS}}(a[{{loop.index}}])){% if loop.index1 != Test.VecLen %},{% endif %}{% endfor %} {} {% endfor %}
   
   {% if Test.IsFloat %}
-  static inline int{{Test.VecLen}}  to_int32 ({{Test.TypeC}} a) { return int{{Test.VecLen}} {{OPN}}{% for Coord in Test.XYZW %}int (a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline uint{{Test.VecLen}} to_uint32({{Test.TypeC}} a) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}uint(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline int{{Test.VecLen}}  as_int32 ({{Test.TypeC}} a) { int{{Test.VecLen}}  res; memcpy((void*)&res, (void*)&a, sizeof(int)*{{Test.VecLen}});  return res; }
-  static inline uint{{Test.VecLen}} as_uint32({{Test.TypeC}} a) { uint{{Test.VecLen}} res; memcpy((void*)&res, (void*)&a, sizeof(uint)*{{Test.VecLen}}); return res; } 
+  static {{HD}}inline int{{Test.VecLen}}  to_int32 ({{Test.TypeC}} a) { return int{{Test.VecLen}} {{OPN}}{% for Coord in Test.XYZW %}int (a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline uint{{Test.VecLen}} to_uint32({{Test.TypeC}} a) { return uint{{Test.VecLen}}{{OPN}}{% for Coord in Test.XYZW %}uint(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline int{{Test.VecLen}}  as_int32 ({{Test.TypeC}} a) { int{{Test.VecLen}}  res; memcpy((void*)&res, (void*)&a, sizeof(int)*{{Test.VecLen}});  return res; }
+  static {{HD}}inline uint{{Test.VecLen}} as_uint32({{Test.TypeC}} a) { uint{{Test.VecLen}} res; memcpy((void*)&res, (void*)&a, sizeof(uint)*{{Test.VecLen}}); return res; } 
 
-  static inline {{Test.Type}} reflect({{Test.TypeC}} dir, {{Test.TypeC}} normal) { return normal * dot(dir, normal) * (-2.0f) + dir; }
-  static inline {{Test.Type}} refract({{Test.TypeC}} incidentVec, {{Test.TypeC}} normal, {{Test.TypeS}} eta)
+  static {{HD}}inline {{Test.Type}} reflect({{Test.TypeC}} dir, {{Test.TypeC}} normal) { return normal * dot(dir, normal) * (-2.0f) + dir; }
+  static {{HD}}inline {{Test.Type}} refract({{Test.TypeC}} incidentVec, {{Test.TypeC}} normal, {{Test.TypeS}} eta)
   {
     {{Test.TypeS}} N_dot_I = dot(normal, incidentVec);
     {{Test.TypeS}} k = {{Test.TypeS}}(1.f) - eta * eta * ({{Test.TypeS}}(1.f) - N_dot_I * N_dot_I);
@@ -355,40 +381,40 @@ namespace LiteMath
       return eta * incidentVec - (eta * N_dot_I + std::sqrt(k)) * normal;
   }
   // A floating-point, surface normal vector that is facing the view direction
-  static inline {{Test.Type}} faceforward({{Test.TypeC}} N, {{Test.TypeC}} I, {{Test.TypeC}} Ng) { return dot(I, Ng) < {{Test.TypeS}}(0) ? N : {{Test.TypeS}}(-1)*N; }
+  static {{HD}}inline {{Test.Type}} faceforward({{Test.TypeC}} N, {{Test.TypeC}} I, {{Test.TypeC}} Ng) { return dot(I, Ng) < {{Test.TypeS}}(0) ? N : {{Test.TypeS}}(-1)*N; }
   {% else %}
-  static inline float{{Test.VecLen}} to_float32({{Test.TypeC}} a) { return float{{Test.VecLen}} {{OPN}}{% for Coord in Test.XYZW %}float(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
-  static inline float{{Test.VecLen}} as_float32({{Test.TypeC}} a) { float{{Test.VecLen}} res; memcpy((void*)&res, (void*)&a, sizeof(uint)*{{Test.VecLen}}); return res; }
+  static {{HD}}inline float{{Test.VecLen}} to_float32({{Test.TypeC}} a) { return float{{Test.VecLen}} {{OPN}}{% for Coord in Test.XYZW %}float(a.{{Coord}}){% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline float{{Test.VecLen}} as_float32({{Test.TypeC}} a) { float{{Test.VecLen}} res; memcpy((void*)&res, (void*)&a, sizeof(uint)*{{Test.VecLen}}); return res; }
   {% endif %} 
 ## endfor
 ## endfor
 ## for Tests in AllTests
 ## for Test  in Tests.Tests
-  static inline {{Test.Type}} make_{{Test.Type}}({% for Coord in Test.XYZW %}{{Test.TypeS}} {{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
+  static {{HD}}inline {{Test.Type}} make_{{Test.Type}}({% for Coord in Test.XYZW %}{{Test.TypeS}} {{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}) { return {{Test.Type}}{{OPN}}{% for Coord in Test.XYZW %}{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}{{CLS}}; }
 ## endfor
 ## endfor
-  static inline float3  to_float3(float4 f4)           { return float3(f4.x, f4.y, f4.z); }
-  static inline float4  to_float4(float3 v, float w)   { return float4(v.x, v.y, v.z, w); }
-  static inline double3 to_double3(double4 f4)         { return double3(f4.x, f4.y, f4.z); }
-  static inline double4 to_double4(double3 v, float w) { return double4(v.x, v.y, v.z, w); }
-  static inline uint3   to_uint3 (uint4 f4)            { return uint3(f4.x, f4.y, f4.z);  }
-  static inline uint4   to_uint4 (uint3 v, uint w)     { return uint4(v.x, v.y, v.z, w);  }
-  static inline int3    to_int3  (int4 f4)             { return int3(f4.x, f4.y, f4.z);   }
-  static inline int4    to_int4  (int3 v, int w)       { return int4(v.x, v.y, v.z, w);   }
+  static {{HD}}inline float3  to_float3(float4 f4)           { return float3(f4.x, f4.y, f4.z); }
+  static {{HD}}inline float4  to_float4(float3 v, float w)   { return float4(v.x, v.y, v.z, w); }
+  static {{HD}}inline double3 to_double3(double4 f4)         { return double3(f4.x, f4.y, f4.z); }
+  static {{HD}}inline double4 to_double4(double3 v, float w) { return double4(v.x, v.y, v.z, w); }
+  static {{HD}}inline uint3   to_uint3 (uint4 f4)            { return uint3(f4.x, f4.y, f4.z);  }
+  static {{HD}}inline uint4   to_uint4 (uint3 v, uint w)     { return uint4(v.x, v.y, v.z, w);  }
+  static {{HD}}inline int3    to_int3  (int4 f4)             { return int3(f4.x, f4.y, f4.z);   }
+  static {{HD}}inline int4    to_int4  (int3 v, int w)       { return int4(v.x, v.y, v.z, w);   }
 
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-  struct ushort4
+  struct {{AlignUshort4}}ushort4
   {
-    inline ushort4() : x(0), y(0), z(0), w(0) {}
-    inline ushort4(ushort a_x, ushort a_y, ushort a_z, ushort a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
-    inline explicit ushort4(ushort a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
-    inline explicit ushort4(const ushort a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
+    {{HD}}inline ushort4() : x(0), y(0), z(0), w(0) {}
+    {{HD}}inline ushort4(ushort a_x, ushort a_y, ushort a_z, ushort a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
+    {{HD}}inline explicit ushort4(ushort a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
+    {{HD}}inline explicit ushort4(const ushort a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
 
-    inline ushort& operator[](int i)       { return M[i]; }
-    inline ushort  operator[](int i) const { return M[i]; }
+    {{HD}}inline ushort& operator[](int i)       { return M[i]; }
+    {{HD}}inline ushort  operator[](int i) const { return M[i]; }
 
     union
     {
@@ -397,15 +423,15 @@ namespace LiteMath
     };
   };
 
-  struct ushort2
+  struct {{AlignUshort2}}ushort2
   {
-    inline ushort2() : x(0), y(0) {}
-    inline ushort2(ushort a_x, ushort a_y) : x(a_x), y(a_y) {}
-    inline explicit ushort2(ushort a_val) : x(a_val), y(a_val){}
-    inline explicit ushort2(const ushort a[2]) : x(a[0]), y(a[1]) {}
+    {{HD}}inline ushort2() : x(0), y(0) {}
+    {{HD}}inline ushort2(ushort a_x, ushort a_y) : x(a_x), y(a_y) {}
+    {{HD}}inline explicit ushort2(ushort a_val) : x(a_val), y(a_val){}
+    {{HD}}inline explicit ushort2(const ushort a[2]) : x(a[0]), y(a[1]) {}
 
-    inline ushort& operator[](int i)       { return M[i]; }
-    inline ushort  operator[](int i) const { return M[i]; }
+    {{HD}}inline ushort& operator[](int i)       { return M[i]; }
+    {{HD}}inline ushort  operator[](int i) const { return M[i]; }
 
     union
     {
@@ -414,15 +440,15 @@ namespace LiteMath
     };
   };
 
-  struct uchar4
+  struct {{AlignUchar4}}uchar4
   {
-    inline uchar4() : x(0), y(0), z(0), w(0) {}
-    inline uchar4(uchar a_x, uchar a_y, uchar a_z, uchar a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
-    inline explicit uchar4(uchar a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
-    inline explicit uchar4(const uchar a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
+    {{HD}}inline uchar4() : x(0), y(0), z(0), w(0) {}
+    {{HD}}inline uchar4(uchar a_x, uchar a_y, uchar a_z, uchar a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
+    {{HD}}inline explicit uchar4(uchar a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
+    {{HD}}inline explicit uchar4(const uchar a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
 
-    inline uchar& operator[](int i)       { return M[i]; }
-    inline uchar  operator[](int i) const { return M[i]; }
+    {{HD}}inline uchar& operator[](int i)       { return M[i]; }
+    {{HD}}inline uchar  operator[](int i) const { return M[i]; }
 
     union
     {
@@ -432,41 +458,41 @@ namespace LiteMath
     };
   };
 
-  static inline uchar4 operator * (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) * v), uchar(float(u.y) * v),
+  static {{HD}}inline uchar4 operator * (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) * v), uchar(float(u.y) * v),
                                                                               uchar(float(u.z) * v), uchar(float(u.w) * v)); }
-  static inline uchar4 operator / (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) / v), uchar(float(u.y) / v),
+  static {{HD}}inline uchar4 operator / (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) / v), uchar(float(u.y) / v),
                                                                               uchar(float(u.z) / v), uchar(float(u.w) / v)); }
-  static inline uchar4 operator + (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) + v), uchar(float(u.y) + v),
+  static {{HD}}inline uchar4 operator + (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) + v), uchar(float(u.y) + v),
                                                                               uchar(float(u.z) + v), uchar(float(u.w) + v)); }
-  static inline uchar4 operator - (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) - v), uchar(float(u.y) - v),
+  static {{HD}}inline uchar4 operator - (const uchar4 & u, float v) { return uchar4(uchar(float(u.x) - v), uchar(float(u.y) - v),
                                                                               uchar(float(u.z) - v), uchar(float(u.w) - v)); }
-  static inline uchar4 operator * (float v, const uchar4 & u) { return uchar4(uchar(v * float(u.x)), uchar(v * float(u.y)),
+  static {{HD}}inline uchar4 operator * (float v, const uchar4 & u) { return uchar4(uchar(v * float(u.x)), uchar(v * float(u.y)),
                                                                               uchar(v * float(u.z)), uchar(v * float(u.w))); }
-  static inline uchar4 operator / (float v, const uchar4 & u) { return uchar4(uchar(v / float(u.x)), uchar(v / float(u.y)),
+  static {{HD}}inline uchar4 operator / (float v, const uchar4 & u) { return uchar4(uchar(v / float(u.x)), uchar(v / float(u.y)),
                                                                               uchar(v / float(u.z)), uchar(v / float(u.w))); }
-  static inline uchar4 operator + (float v, const uchar4 & u) { return uchar4(uchar(float(u.x) + v), uchar(float(u.y) + v),
+  static {{HD}}inline uchar4 operator + (float v, const uchar4 & u) { return uchar4(uchar(float(u.x) + v), uchar(float(u.y) + v),
                                                                               uchar(float(u.z) + v), uchar(float(u.w) + v)); }
-  static inline uchar4 operator - (float v, const uchar4 & u) { return uchar4(uchar(v - float(u.x)), uchar(v - float(u.y)),
+  static {{HD}}inline uchar4 operator - (float v, const uchar4 & u) { return uchar4(uchar(v - float(u.x)), uchar(v - float(u.y)),
                                                                               uchar(v - float(u.z)), uchar(v - float(u.w))); }
 
-  static inline uchar4 operator + (const uchar4 & u, const uchar4 & v) { return uchar4(u.x + v.x, u.y + v.y, u.z + v.z, u.w + v.w); }
-  static inline uchar4 operator - (const uchar4 & u, const uchar4 & v) { return uchar4(u.x - v.x, u.y - v.y, u.z - v.z, u.w - v.w); }
-  static inline uchar4 operator * (const uchar4 & u, const uchar4 & v) { return uchar4(u.x * v.x, u.y * v.y, u.z * v.z, u.w * v.w); }
-  static inline uchar4 operator / (const uchar4 & u, const uchar4 & v) { return uchar4(u.x / v.x, u.y / v.y, u.z / v.z, u.w / v.w); }
+  static {{HD}}inline uchar4 operator + (const uchar4 & u, const uchar4 & v) { return uchar4(u.x + v.x, u.y + v.y, u.z + v.z, u.w + v.w); }
+  static {{HD}}inline uchar4 operator - (const uchar4 & u, const uchar4 & v) { return uchar4(u.x - v.x, u.y - v.y, u.z - v.z, u.w - v.w); }
+  static {{HD}}inline uchar4 operator * (const uchar4 & u, const uchar4 & v) { return uchar4(u.x * v.x, u.y * v.y, u.z * v.z, u.w * v.w); }
+  static {{HD}}inline uchar4 operator / (const uchar4 & u, const uchar4 & v) { return uchar4(u.x / v.x, u.y / v.y, u.z / v.z, u.w / v.w); }
   
-  static inline uchar4 lerp(const uchar4 & u, const uchar4 & v, float t) { return u + t * (v - u); }
-  static inline int    dot(uchar4 a, uchar4 b) { return int(a.x)*int(b.x) + int(a.y)*int(b.y) + int(a.z)*int(b.z); }
+  static {{HD}}inline uchar4 lerp(const uchar4 & u, const uchar4 & v, float t) { return u + t * (v - u); }
+  static {{HD}}inline int    dot(uchar4 a, uchar4 b) { return int(a.x)*int(b.x) + int(a.y)*int(b.y) + int(a.z)*int(b.z); }
  
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   
-  static inline ushort4 make_ushort4(unsigned short x, unsigned short y, unsigned short z, unsigned short w) { return ushort4{x, y, z, w}; } //
-  static inline uchar4  make_uchar4(unsigned char x, unsigned char y, unsigned char z, unsigned char w)      { return uchar4{x, y, z, w};  } //
+  static {{HD}}inline ushort4 make_ushort4(unsigned short x, unsigned short y, unsigned short z, unsigned short w) { return ushort4{x, y, z, w}; } //
+  static {{HD}}inline uchar4  make_uchar4(unsigned char x, unsigned char y, unsigned char z, unsigned char w)      { return uchar4{x, y, z, w};  } //
 
   {% for FType in MatTypes %}
 
-  static inline void mat4_rowmajor_mul_mat4({{FType.Name}}* __restrict M, const {{FType.Name}}* __restrict A, const {{FType.Name}}* __restrict B) // modern gcc compiler succesfuly vectorize such implementation!
+  static {{HD}}inline void mat4_rowmajor_mul_mat4({{FType.Name}}* __restrict M, const {{FType.Name}}* __restrict A, const {{FType.Name}}* __restrict B) // modern gcc compiler succesfuly vectorize such implementation!
   {
   	M[ 0] = A[ 0] * B[ 0] + A[ 1] * B[ 4] + A[ 2] * B[ 8] + A[ 3] * B[12];
   	M[ 1] = A[ 0] * B[ 1] + A[ 1] * B[ 5] + A[ 2] * B[ 9] + A[ 3] * B[13];
@@ -486,7 +512,7 @@ namespace LiteMath
   	M[15] = A[12] * B[ 3] + A[13] * B[ 7] + A[14] * B[11] + A[15] * B[15];
   }
 
-  static inline void mat4_colmajor_mul_vec4({{FType.Name}}* __restrict RES, const {{FType.Name}}* __restrict B, const {{FType.Name}}* __restrict V) // modern gcc compiler succesfuly vectorize such implementation!
+  static {{HD}}inline void mat4_colmajor_mul_vec4({{FType.Name}}* __restrict RES, const {{FType.Name}}* __restrict B, const {{FType.Name}}* __restrict V) // modern gcc compiler succesfuly vectorize such implementation!
   {
   	RES[0] = V[0] * B[0] + V[1] * B[4] + V[2] * B[ 8] + V[3] * B[12];
   	RES[1] = V[0] * B[1] + V[1] * B[5] + V[2] * B[ 9] + V[3] * B[13];
@@ -494,14 +520,14 @@ namespace LiteMath
   	RES[3] = V[0] * B[3] + V[1] * B[7] + V[2] * B[11] + V[3] * B[15];
   }
 
-  static inline void mat3_colmajor_mul_vec3({{FType.Name}}* __restrict RES, const {{FType.Name}}* __restrict B, const {{FType.Name}}* __restrict V) 
+  static {{HD}}inline void mat3_colmajor_mul_vec3({{FType.Name}}* __restrict RES, const {{FType.Name}}* __restrict B, const {{FType.Name}}* __restrict V) 
   {
   	RES[0] = V[0] * B[0] + V[1] * B[3] + V[2] * B[6];
   	RES[1] = V[0] * B[1] + V[1] * B[4] + V[2] * B[7];
   	RES[2] = V[0] * B[2] + V[1] * B[5] + V[2] * B[8];
   }
 
-  static inline void transpose4(const {{FType.Name}}4 in_rows[4], {{FType.Name}}4 out_rows[4])
+  static {{HD}}inline void transpose4(const {{FType.Name}}4 in_rows[4], {{FType.Name}}4 out_rows[4])
   {
     CVEX_ALIGNED({{FType.Align}}) {{FType.Name}} rows[16];
     store(rows+0,  in_rows[0]);
@@ -515,7 +541,7 @@ namespace LiteMath
     out_rows[3] = {{FType.Name}}4{rows[3], rows[7], rows[11], rows[15]};
   }
 
-  static inline void transpose3(const {{FType.Name}}3 in_rows[3], {{FType.Name}}3 out_rows[3])
+  static {{HD}}inline void transpose3(const {{FType.Name}}3 in_rows[3], {{FType.Name}}3 out_rows[3])
   {
     {{FType.Name}} rows[9];
     store(rows+0,  in_rows[0]);
@@ -532,9 +558,9 @@ namespace LiteMath
   */
   struct  {{FType.Name}}4x4
   {
-    inline {{FType.Name}}4x4()  { identity(); }
+    {{HD}}inline {{FType.Name}}4x4()  { identity(); }
 
-    inline explicit {{FType.Name}}4x4(const {{FType.Name}} A[16])
+    {{HD}}inline explicit {{FType.Name}}4x4(const {{FType.Name}} A[16])
     {
       m_col[0] =  {{FType.Name}}4{ A[0], A[4], A[8],  A[12] };
       m_col[1] =  {{FType.Name}}4{ A[1], A[5], A[9],  A[13] };
@@ -542,7 +568,7 @@ namespace LiteMath
       m_col[3] =  {{FType.Name}}4{ A[3], A[7], A[11], A[15] };
     }
 
-    inline explicit {{FType.Name}}4x4({{FType.Name}} A0,  {{FType.Name}} A1,  {{FType.Name}} A2, {{FType.Name}} A3,
+    {{HD}}inline explicit {{FType.Name}}4x4({{FType.Name}} A0,  {{FType.Name}} A1,  {{FType.Name}} A2, {{FType.Name}} A3,
                                       {{FType.Name}} A4,  {{FType.Name}} A5,  {{FType.Name}} A6,  {{FType.Name}} A7,
                                       {{FType.Name}} A8,  {{FType.Name}} A9,  {{FType.Name}} A10, {{FType.Name}} A11,
                                       {{FType.Name}} A12, {{FType.Name}} A13, {{FType.Name}} A14, {{FType.Name}} A15)
@@ -553,7 +579,7 @@ namespace LiteMath
       m_col[3] = {{FType.Name}}4{ A3, A7, A11, A15 };
     }
 
-    //inline {{FType.Name}}4x4& operator=(const {{FType.Name}}4x4& rhs)
+    //{{HD}}inline {{FType.Name}}4x4& operator=(const {{FType.Name}}4x4& rhs)
     //{
     //  m_col[0] = rhs.m_col[0];
     //  m_col[1] = rhs.m_col[1];
@@ -562,7 +588,7 @@ namespace LiteMath
     //  return *this;
     //}
 
-    inline void identity()
+    {{HD}}inline void identity()
     {
       m_col[0] = {{FType.Name}}4{ 1.0f, 0.0f, 0.0f, 0.0f };
       m_col[1] = {{FType.Name}}4{ 0.0f, 1.0f, 0.0f, 0.0f };
@@ -570,11 +596,11 @@ namespace LiteMath
       m_col[3] = {{FType.Name}}4{ 0.0f, 0.0f, 0.0f, 1.0f };
     }
 
-    inline  {{FType.Name}}4 get_col(int i) const { return m_col[i]; }
-    inline void set_col(int i, const  {{FType.Name}}4& a_col) { m_col[i] = a_col; }
+    {{HD}}inline  {{FType.Name}}4 get_col(int i) const { return m_col[i]; }
+    {{HD}}inline void set_col(int i, const  {{FType.Name}}4& a_col) { m_col[i] = a_col; }
 
-    inline  {{FType.Name}}4 get_row(int i) const { return {{FType.Name}}4{ m_col[0][i], m_col[1][i], m_col[2][i], m_col[3][i] }; }
-    inline void set_row(int i, const {{FType.Name}}4& a_col)
+    {{HD}}inline  {{FType.Name}}4 get_row(int i) const { return {{FType.Name}}4{ m_col[0][i], m_col[1][i], m_col[2][i], m_col[3][i] }; }
+    {{HD}}inline void set_row(int i, const {{FType.Name}}4& a_col)
     {
       m_col[0][i] = a_col[0];
       m_col[1][i] = a_col[1];
@@ -582,21 +608,21 @@ namespace LiteMath
       m_col[3][i] = a_col[3];
     }
 
-    inline {{FType.Name}}4& col(int i)       { return m_col[i]; }
-    inline {{FType.Name}}4  col(int i) const { return m_col[i]; }
+    {{HD}}inline {{FType.Name}}4& col(int i)       { return m_col[i]; }
+    {{HD}}inline {{FType.Name}}4  col(int i) const { return m_col[i]; }
 
-    inline  {{FType.Name}}& operator()(int row, int col)       { return m_col[col][row]; }
-    inline  {{FType.Name}}  operator()(int row, int col) const { return m_col[col][row]; }
+    {{HD}}inline  {{FType.Name}}& operator()(int row, int col)       { return m_col[col][row]; }
+    {{HD}}inline  {{FType.Name}}  operator()(int row, int col) const { return m_col[col][row]; }
 
     struct RowTmp 
     {
       {{FType.Name}}4x4* self;
       int       row;
-      inline  {{FType.Name}}& operator[](int col)       { return self->m_col[col][row]; }
-      inline  {{FType.Name}}  operator[](int col) const { return self->m_col[col][row]; }
+      {{HD}}inline  {{FType.Name}}& operator[](int col)       { return self->m_col[col][row]; }
+      {{HD}}inline  {{FType.Name}}  operator[](int col) const { return self->m_col[col][row]; }
     };
 
-    inline RowTmp operator[](int a_row) 
+    {{HD}}inline RowTmp operator[](int a_row) 
     {
       RowTmp row;
       row.self = this;
@@ -607,7 +633,7 @@ namespace LiteMath
     {{FType.Name}}4 m_col[4];
   };
 
-  static inline {{FType.Name}}4x4 make_{{FType.Name}}4x4_from_rows({{FType.Name}}4 a, {{FType.Name}}4 b, {{FType.Name}}4 c, {{FType.Name}}4 d)
+  static {{HD}}inline {{FType.Name}}4x4 make_{{FType.Name}}4x4_from_rows({{FType.Name}}4 a, {{FType.Name}}4 b, {{FType.Name}}4 c, {{FType.Name}}4 d)
   {
     {{FType.Name}}4x4 m;
     m.set_row(0, a);
@@ -617,7 +643,7 @@ namespace LiteMath
     return m;
   }
 
-  static inline {{FType.Name}}4x4 make_{{FType.Name}}4x4_from_cols({{FType.Name}}4 a, {{FType.Name}}4 b, {{FType.Name}}4 c, {{FType.Name}}4 d)
+  static {{HD}}inline {{FType.Name}}4x4 make_{{FType.Name}}4x4_from_cols({{FType.Name}}4 a, {{FType.Name}}4 b, {{FType.Name}}4 c, {{FType.Name}}4 d)
   {
     {{FType.Name}}4x4 m;
     m.set_col(0, a);
@@ -627,23 +653,23 @@ namespace LiteMath
     return m;
   }
 
-  static inline {{FType.Name}}4 operator*(const  {{FType.Name}}4x4& m, const {{FType.Name}}4& v)
+  static {{HD}}inline {{FType.Name}}4 operator*(const  {{FType.Name}}4x4& m, const {{FType.Name}}4& v)
   {
     {{FType.Name}}4 res;
     mat4_colmajor_mul_vec4(({{FType.Name}}*)&res, (const {{FType.Name}}*)&m, (const {{FType.Name}}*)&v);
     return res;
   }
 
-  static inline {{FType.Name}}4 mul4x4x4(const {{FType.Name}}4x4& m, const {{FType.Name}}4& v) { return m*v; }
+  static {{HD}}inline {{FType.Name}}4 mul4x4x4(const {{FType.Name}}4x4& m, const {{FType.Name}}4& v) { return m*v; }
 
-  static inline {{FType.Name}}4 mul(const {{FType.Name}}4x4& m, const {{FType.Name}}4& v)
+  static {{HD}}inline {{FType.Name}}4 mul(const {{FType.Name}}4x4& m, const {{FType.Name}}4& v)
   {
     {{FType.Name}}4 res;
     mat4_colmajor_mul_vec4(({{FType.Name}}*)&res, (const {{FType.Name}}*)&m, (const {{FType.Name}}*)&v);
     return res;
   }
 
-  //static inline {{FType.Name}}3 operator*(const {{FType.Name}}4x4& m, const {{FType.Name}}3& v)
+  //static {{HD}}inline {{FType.Name}}3 operator*(const {{FType.Name}}4x4& m, const {{FType.Name}}3& v)
   //{
   //  {{FType.Name}}4 v2 = {{FType.Name}}4{v.x, v.y, v.z, 1.0f}; 
   //  {{FType.Name}}4 res;                             
@@ -651,7 +677,7 @@ namespace LiteMath
   //  return to_{{FType.Name}}3(res);
   //}
 
-  //static inline {{FType.Name}}3 mul(const {{FType.Name}}4x4& m, const {{FType.Name}}3& v)
+  //static {{HD}}inline {{FType.Name}}3 mul(const {{FType.Name}}4x4& m, const {{FType.Name}}3& v)
   //{
   //  {{FType.Name}}4 v2 = {{FType.Name}}4{v.x, v.y, v.z, 1.0f}; 
   //  {{FType.Name}}4 res;                             
@@ -659,21 +685,21 @@ namespace LiteMath
   //  return to_{{FType.Name}}3(res);
   //}
 
-  static inline {{FType.Name}}4x4 transpose(const {{FType.Name}}4x4& rhs)
+  static {{HD}}inline {{FType.Name}}4x4 transpose(const {{FType.Name}}4x4& rhs)
   {
     {{FType.Name}}4x4 res;
     transpose4(rhs.m_col, res.m_col);
     return res;
   }
 
-  static inline {{FType.Name}}4x4 translate4x4({{FType.Name}}3 t)
+  static {{HD}}inline {{FType.Name}}4x4 translate4x4({{FType.Name}}3 t)
   {
     {{FType.Name}}4x4 res;
     res.set_col(3, {{FType.Name}}4{t.x,  t.y,  t.z, 1.0f });
     return res;
   }
 
-  static inline {{FType.Name}}4x4 scale4x4({{FType.Name}}3 t)
+  static {{HD}}inline {{FType.Name}}4x4 scale4x4({{FType.Name}}3 t)
   {
     {{FType.Name}}4x4 res;
     res.set_col(0, {{FType.Name}}4{t.x, 0.0f, 0.0f,  0.0f});
@@ -683,7 +709,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}4x4 rotate4x4X({{FType.Name}} phi)
+  static {{HD}}inline {{FType.Name}}4x4 rotate4x4X({{FType.Name}} phi)
   {
     {{FType.Name}}4x4 res;
     res.set_col(0, {{FType.Name}}4{1.0f,      0.0f,       0.0f, 0.0f  });
@@ -693,7 +719,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}4x4 rotate4x4Y({{FType.Name}} phi)
+  static {{HD}}inline {{FType.Name}}4x4 rotate4x4Y({{FType.Name}} phi)
   {
     {{FType.Name}}4x4 res;
     res.set_col(0, {{FType.Name}}4{+cosf(phi), 0.0f, -sinf(phi), 0.0f});
@@ -703,7 +729,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}4x4 rotate4x4Z({{FType.Name}} phi)
+  static {{HD}}inline {{FType.Name}}4x4 rotate4x4Z({{FType.Name}} phi)
   {
     {{FType.Name}}4x4 res;
     res.set_col(0, {{FType.Name}}4{+cosf(phi), sinf(phi), 0.0f, 0.0f});
@@ -713,7 +739,7 @@ namespace LiteMath
     return res;
   }
   
-  static inline {{FType.Name}}4x4 mul({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
+  static {{HD}}inline {{FType.Name}}4x4 mul({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
   {
     const {{FType.Name}}4 column1 = mul(m1, m2.col(0));
     const {{FType.Name}}4 column2 = mul(m1, m2.col(1));
@@ -728,7 +754,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}4x4 operator*({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
+  static {{HD}}inline {{FType.Name}}4x4 operator*({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
   {
     const {{FType.Name}}4 column1 = mul(m1, m2.col(0));
     const {{FType.Name}}4 column2 = mul(m1, m2.col(1));
@@ -743,7 +769,7 @@ namespace LiteMath
     return res;
   }
   
-  static inline {{FType.Name}}4x4 inverse4x4({{FType.Name}}4x4 m1)
+  static {{HD}}inline {{FType.Name}}4x4 inverse4x4({{FType.Name}}4x4 m1)
   {
     CVEX_ALIGNED({{FType.Align}}) {{FType.Name}} tmp[12]; // temp array for pairs
     {{FType.Name}}4x4 m;
@@ -829,7 +855,7 @@ namespace LiteMath
     return m;
   }
 
-  static inline {{FType.Name}}4x4 operator+({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
+  static {{HD}}inline {{FType.Name}}4x4 operator+({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
   {
     {{FType.Name}}4x4 res;
     res.m_col[0] = m1.m_col[0] + m2.m_col[0];
@@ -839,7 +865,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}4x4 operator-({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
+  static {{HD}}inline {{FType.Name}}4x4 operator-({{FType.Name}}4x4 m1, {{FType.Name}}4x4 m2)
   {
     {{FType.Name}}4x4 res;
     res.m_col[0] = m1.m_col[0] - m2.m_col[0];
@@ -849,7 +875,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}4x4 outerProduct({{FType.Name}}4 a, {{FType.Name}}4 b) 
+  static {{HD}}inline {{FType.Name}}4x4 outerProduct({{FType.Name}}4 a, {{FType.Name}}4 b) 
   {
     {{FType.Name}}4x4 m;
     for (int i = 0; i < 4; i++)
@@ -863,23 +889,23 @@ namespace LiteMath
   */
   struct {{FType.Name}}3x3
   {
-    inline {{FType.Name}}3x3()  { identity(); }
+    {{HD}}inline {{FType.Name}}3x3()  { identity(); }
     
-    inline explicit {{FType.Name}}3x3(const {{FType.Name}} rhs)
+    {{HD}}inline explicit {{FType.Name}}3x3(const {{FType.Name}} rhs)
     {
       m_col[0] = {{FType.Name}}3(rhs);
       m_col[1] = {{FType.Name}}3(rhs);
       m_col[2] = {{FType.Name}}3(rhs); 
     } 
 
-    inline {{FType.Name}}3x3(const {{FType.Name}}3x3& rhs) 
+    {{HD}}inline {{FType.Name}}3x3(const {{FType.Name}}3x3& rhs) 
     { 
       m_col[0] = rhs.m_col[0];
       m_col[1] = rhs.m_col[1];
       m_col[2] = rhs.m_col[2]; 
     }
 
-    //inline {{FType.Name}}3x3& operator=(const {{FType.Name}}3x3& rhs)
+    //{{HD}}inline {{FType.Name}}3x3& operator=(const {{FType.Name}}3x3& rhs)
     //{
     //  m_col[0] = rhs.m_col[0];
     //  m_col[1] = rhs.m_col[1];
@@ -888,14 +914,14 @@ namespace LiteMath
     //}
 
     // col-major matrix from row-major array
-    inline explicit {{FType.Name}}3x3(const {{FType.Name}} A[9])
+    {{HD}}inline explicit {{FType.Name}}3x3(const {{FType.Name}} A[9])
     {
       m_col[0] = {{FType.Name}}3{ A[0], A[3], A[6] };
       m_col[1] = {{FType.Name}}3{ A[1], A[4], A[7] };
       m_col[2] = {{FType.Name}}3{ A[2], A[5], A[8] };
     }
 
-    inline explicit {{FType.Name}}3x3({{FType.Name}} A0, {{FType.Name}} A1, {{FType.Name}} A2, {{FType.Name}} A3, {{FType.Name}} A4, 
+    {{HD}}inline explicit {{FType.Name}}3x3({{FType.Name}} A0, {{FType.Name}} A1, {{FType.Name}} A2, {{FType.Name}} A3, {{FType.Name}} A4, 
                                       {{FType.Name}} A5, {{FType.Name}} A6, {{FType.Name}} A7, {{FType.Name}} A8)
     {
       m_col[0] = {{FType.Name}}3{ A0, A3, A6 };
@@ -903,46 +929,46 @@ namespace LiteMath
       m_col[2] = {{FType.Name}}3{ A2, A5, A8 };
     }
 
-    inline void identity()
+    {{HD}}inline void identity()
     {
       m_col[0] = {{FType.Name}}3{ 1.0, 0.0, 0.0 };
       m_col[1] = {{FType.Name}}3{ 0.0, 1.0, 0.0 };
       m_col[2] = {{FType.Name}}3{ 0.0, 0.0, 1.0 };
     }
 
-    inline void zero()
+    {{HD}}inline void zero()
     {
       m_col[0] = {{FType.Name}}3{ 0.0, 0.0, 0.0 };
       m_col[1] = {{FType.Name}}3{ 0.0, 0.0, 0.0 };
       m_col[2] = {{FType.Name}}3{ 0.0, 0.0, 0.0 };
     }
 
-    inline {{FType.Name}}3 get_col(int i) const { return m_col[i]; }
-    inline void set_col(int i, const {{FType.Name}}3& a_col) { m_col[i] = a_col; }
+    {{HD}}inline {{FType.Name}}3 get_col(int i) const { return m_col[i]; }
+    {{HD}}inline void set_col(int i, const {{FType.Name}}3& a_col) { m_col[i] = a_col; }
 
-    inline {{FType.Name}}3 get_row(int i) const { return {{FType.Name}}3{ m_col[0][i], m_col[1][i], m_col[2][i] }; }
-    inline void set_row(int i, const {{FType.Name}}3& a_col)
+    {{HD}}inline {{FType.Name}}3 get_row(int i) const { return {{FType.Name}}3{ m_col[0][i], m_col[1][i], m_col[2][i] }; }
+    {{HD}}inline void set_row(int i, const {{FType.Name}}3& a_col)
     {
       m_col[0][i] = a_col[0];
       m_col[1][i] = a_col[1];
       m_col[2][i] = a_col[2];
     }
 
-    inline {{FType.Name}}3& col(int i)       { return m_col[i]; }
-    inline {{FType.Name}}3  col(int i) const { return m_col[i]; }
+    {{HD}}inline {{FType.Name}}3& col(int i)       { return m_col[i]; }
+    {{HD}}inline {{FType.Name}}3  col(int i) const { return m_col[i]; }
 
-    inline {{FType.Name}}& operator()(int row, int col)       { return m_col[col][row]; }
-    inline {{FType.Name}}  operator()(int row, int col) const { return m_col[col][row]; }
+    {{HD}}inline {{FType.Name}}& operator()(int row, int col)       { return m_col[col][row]; }
+    {{HD}}inline {{FType.Name}}  operator()(int row, int col) const { return m_col[col][row]; }
 
     struct RowTmp 
     {
       {{FType.Name}}3x3* self;
       int row;
-      inline {{FType.Name}}& operator[](int col)       { return self->m_col[col][row]; }
-      inline {{FType.Name}}  operator[](int col) const { return self->m_col[col][row]; }
+      {{HD}}inline {{FType.Name}}& operator[](int col)       { return self->m_col[col][row]; }
+      {{HD}}inline {{FType.Name}}  operator[](int col) const { return self->m_col[col][row]; }
     };
 
-    inline RowTmp operator[](int a_row) 
+    {{HD}}inline RowTmp operator[](int a_row) 
     {
       RowTmp row;
       row.self = this;
@@ -953,7 +979,7 @@ namespace LiteMath
     {{FType.Name}}3 m_col[3];
   };
   
-  static inline {{FType.Name}}3x3 make_{{FType.Name}}3x3_from_rows({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c)
+  static {{HD}}inline {{FType.Name}}3x3 make_{{FType.Name}}3x3_from_rows({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c)
   {
     {{FType.Name}}3x3 m;
     m.set_row(0, a);
@@ -962,7 +988,7 @@ namespace LiteMath
     return m;
   }
 
-  static inline {{FType.Name}}3x3 make_{{FType.Name}}3x3_from_cols({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c)
+  static {{HD}}inline {{FType.Name}}3x3 make_{{FType.Name}}3x3_from_cols({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c)
   {
     {{FType.Name}}3x3 m;
     m.set_col(0, a);
@@ -971,38 +997,38 @@ namespace LiteMath
     return m;
   }
 
-  static inline {{FType.Name}}3x3 make_{{FType.Name}}3x3({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c)            // deprecated
+  static {{HD}}inline {{FType.Name}}3x3 make_{{FType.Name}}3x3({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c)            // deprecated
   {
     return make_{{FType.Name}}3x3_from_rows(a,b,c);
   }
 
-  static inline {{FType.Name}}3x3 make_{{FType.Name}}3x3_by_columns({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c) // deprecated
+  static {{HD}}inline {{FType.Name}}3x3 make_{{FType.Name}}3x3_by_columns({{FType.Name}}3 a, {{FType.Name}}3 b, {{FType.Name}}3 c) // deprecated
   {
     return make_{{FType.Name}}3x3_from_cols(a,b,c);
   }
 
-  static inline {{FType.Name}}3 operator*(const {{FType.Name}}3x3& m, const {{FType.Name}}3& v)
+  static {{HD}}inline {{FType.Name}}3 operator*(const {{FType.Name}}3x3& m, const {{FType.Name}}3& v)
   {
     {{FType.Name}}3 res;
     mat3_colmajor_mul_vec3(({{FType.Name}}*)&res, (const {{FType.Name}}*)&m, (const {{FType.Name}}*)&v);
     return res;
   }
 
-  static inline {{FType.Name}}3 mul(const {{FType.Name}}3x3& m, const {{FType.Name}}3& v)
+  static {{HD}}inline {{FType.Name}}3 mul(const {{FType.Name}}3x3& m, const {{FType.Name}}3& v)
   {
     {{FType.Name}}3 res;                             
     mat3_colmajor_mul_vec3(({{FType.Name}}*)&res, (const {{FType.Name}}*)&m, (const {{FType.Name}}*)&v);
     return res;
   }
 
-  static inline {{FType.Name}}3x3 transpose(const {{FType.Name}}3x3& rhs)
+  static {{HD}}inline {{FType.Name}}3x3 transpose(const {{FType.Name}}3x3& rhs)
   {
     {{FType.Name}}3x3 res;
     transpose3(rhs.m_col, res.m_col);
     return res;
   }
 
-  static inline {{FType.Name}} determinant(const {{FType.Name}}3x3& mat)
+  static {{HD}}inline {{FType.Name}} determinant(const {{FType.Name}}3x3& mat)
   {
     const {{FType.Name}} a = mat.m_col[0].x;
     const {{FType.Name}} b = mat.m_col[1].x;
@@ -1016,7 +1042,7 @@ namespace LiteMath
     return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
   }
 
-  static inline {{FType.Name}}3x3 inverse3x3(const {{FType.Name}}3x3& mat)
+  static {{HD}}inline {{FType.Name}}3x3 inverse3x3(const {{FType.Name}}3x3& mat)
   {
     {{FType.Name}} det = determinant(mat);
     {{FType.Name}} inv_det = 1.0 / det;
@@ -1044,7 +1070,7 @@ namespace LiteMath
     return inv;
   } 
 
-  static inline {{FType.Name}}3x3 scale3x3({{FType.Name}}3 t)
+  static {{HD}}inline {{FType.Name}}3x3 scale3x3({{FType.Name}}3 t)
   {
     {{FType.Name}}3x3 res;
     res.set_col(0, {{FType.Name}}3{t.x, 0.0, 0.0});
@@ -1053,7 +1079,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 rotate3x3X({{FType.Name}} phi)
+  static {{HD}}inline {{FType.Name}}3x3 rotate3x3X({{FType.Name}} phi)
   {
     {{FType.Name}}3x3 res;
     res.set_col(0, {{FType.Name}}3{1.0,      0.0,       0.0});
@@ -1062,7 +1088,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 rotate3x3Y({{FType.Name}} phi)
+  static {{HD}}inline {{FType.Name}}3x3 rotate3x3Y({{FType.Name}} phi)
   {
     {{FType.Name}}3x3 res;
     res.set_col(0, {{FType.Name}}3{+std::cos(phi), 0.0, -std::sin(phi)});
@@ -1071,7 +1097,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 rotate3x3Z({{FType.Name}} phi)
+  static {{HD}}inline {{FType.Name}}3x3 rotate3x3Z({{FType.Name}} phi)
   {
     {{FType.Name}}3x3 res;
     res.set_col(0, {{FType.Name}}3{+std::cos(phi), std::sin(phi), 0.0});
@@ -1080,7 +1106,7 @@ namespace LiteMath
     return res;
   }
   
-  static inline {{FType.Name}}3x3 mul({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
+  static {{HD}}inline {{FType.Name}}3x3 mul({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
   {
     const {{FType.Name}}3 column1 = mul(m1, m2.col(0));
     const {{FType.Name}}3 column2 = mul(m1, m2.col(1));
@@ -1093,7 +1119,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 operator*({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
+  static {{HD}}inline {{FType.Name}}3x3 operator*({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
   {
     const {{FType.Name}}3 column1 = mul(m1, m2.col(0));
     const {{FType.Name}}3 column2 = mul(m1, m2.col(1));
@@ -1106,7 +1132,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 operator*({{FType.Name}} scale, {{FType.Name}}3x3 m)
+  static {{HD}}inline {{FType.Name}}3x3 operator*({{FType.Name}} scale, {{FType.Name}}3x3 m)
   {
     {{FType.Name}}3x3 res;
     res.m_col[0] = m.m_col[0] * scale;
@@ -1115,7 +1141,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 operator*({{FType.Name}}3x3 m, {{FType.Name}} scale)
+  static {{HD}}inline {{FType.Name}}3x3 operator*({{FType.Name}}3x3 m, {{FType.Name}} scale)
   {
     {{FType.Name}}3x3 res;
     res.m_col[0] = m.m_col[0] * scale;
@@ -1124,7 +1150,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 operator+({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
+  static {{HD}}inline {{FType.Name}}3x3 operator+({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
   {
     {{FType.Name}}3x3 res;
     res.m_col[0] = m1.m_col[0] + m2.m_col[0];
@@ -1133,7 +1159,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 operator-({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
+  static {{HD}}inline {{FType.Name}}3x3 operator-({{FType.Name}}3x3 m1, {{FType.Name}}3x3 m2)
   {
     {{FType.Name}}3x3 res;
     res.m_col[0] = m1.m_col[0] - m2.m_col[0];
@@ -1142,7 +1168,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline {{FType.Name}}3x3 outerProduct({{FType.Name}}3 a, {{FType.Name}}3 b) 
+  static {{HD}}inline {{FType.Name}}3x3 outerProduct({{FType.Name}}3 a, {{FType.Name}}3 b) 
   {
     {{FType.Name}}3x3 m;
     for (int i = 0; i < 3; i++)
@@ -1151,8 +1177,8 @@ namespace LiteMath
     return m;
   }
 
-  static inline {{FType.Name}}3 mul3x3({{FType.Name}}4x4 m, {{FType.Name}}3 v) { return to_{{FType.Name}}3(m*to_{{FType.Name}}4(v, 0.0f)); }
-  static inline {{FType.Name}}3 mul4x3({{FType.Name}}4x4 m, {{FType.Name}}3 v) { return to_{{FType.Name}}3(m*to_{{FType.Name}}4(v, 1.0f)); }
+  static {{HD}}inline {{FType.Name}}3 mul3x3({{FType.Name}}4x4 m, {{FType.Name}}3 v) { return to_{{FType.Name}}3(m*to_{{FType.Name}}4(v, 0.0f)); }
+  static {{HD}}inline {{FType.Name}}3 mul4x3({{FType.Name}}4x4 m, {{FType.Name}}3 v) { return to_{{FType.Name}}3(m*to_{{FType.Name}}4(v, 1.0f)); }
   
   ///////////////////////////////////////////////////////////////////
   //////////////////// complex {{FType.Name}} ///////////////////////
@@ -1161,35 +1187,35 @@ namespace LiteMath
   // complex numbers adapted from PBRT-v4
   struct complex{{FType.Suffix}} 
   {
-    inline complex{{FType.Suffix}}() : re(0), im(0) {}
-    inline complex{{FType.Suffix}}({{FType.Name}} re_) : re(re_), im(0) {}
-    inline complex{{FType.Suffix}}({{FType.Name}} re_, {{FType.Name}} im_) : re(re_), im(im_) {}
+    {{HD}}inline complex{{FType.Suffix}}() : re(0), im(0) {}
+    {{HD}}inline complex{{FType.Suffix}}({{FType.Name}} re_) : re(re_), im(0) {}
+    {{HD}}inline complex{{FType.Suffix}}({{FType.Name}} re_, {{FType.Name}} im_) : re(re_), im(im_) {}
 
-    inline complex{{FType.Suffix}} operator-()          const { return {-re, -im}; }
-    inline complex{{FType.Suffix}} operator+(complex{{FType.Suffix}} z) const { return {re + z.re, im + z.im}; }
-    inline complex{{FType.Suffix}} operator-(complex{{FType.Suffix}} z) const { return {re - z.re, im - z.im}; }
-    inline complex{{FType.Suffix}} operator*(complex{{FType.Suffix}} z) const { return {re * z.re - im * z.im, re * z.im + im * z.re}; }
+    {{HD}}inline complex{{FType.Suffix}} operator-()          const { return {-re, -im}; }
+    {{HD}}inline complex{{FType.Suffix}} operator+(complex{{FType.Suffix}} z) const { return {re + z.re, im + z.im}; }
+    {{HD}}inline complex{{FType.Suffix}} operator-(complex{{FType.Suffix}} z) const { return {re - z.re, im - z.im}; }
+    {{HD}}inline complex{{FType.Suffix}} operator*(complex{{FType.Suffix}} z) const { return {re * z.re - im * z.im, re * z.im + im * z.re}; }
 
-    inline complex{{FType.Suffix}} operator/(complex{{FType.Suffix}} z) const 
+    {{HD}}inline complex{{FType.Suffix}} operator/(complex{{FType.Suffix}} z) const 
     {
       {{FType.Name}} scale = 1 / (z.re * z.re + z.im * z.im);
       return {scale * (re * z.re + im * z.im), scale * (im * z.re - re * z.im)};
     }
 
-    inline friend complex{{FType.Suffix}} operator+({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) + z; }
-    inline friend complex{{FType.Suffix}} operator-({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) - z; }
-    inline friend complex{{FType.Suffix}} operator*({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) * z; }
-    inline friend complex{{FType.Suffix}} operator/({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) / z; }
+    {{HD}}inline friend complex{{FType.Suffix}} operator+({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) + z; }
+    {{HD}}inline friend complex{{FType.Suffix}} operator-({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) - z; }
+    {{HD}}inline friend complex{{FType.Suffix}} operator*({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) * z; }
+    {{HD}}inline friend complex{{FType.Suffix}} operator/({{FType.Name}} value, complex{{FType.Suffix}} z) { return complex{{FType.Suffix}}(value) / z; }
 
     {{FType.Name}} re, im;
   };
 
-  inline static {{FType.Name}} real(const complex{{FType.Suffix}} &z) { return z.re; }
-  inline static {{FType.Name}} imag(const complex{{FType.Suffix}} &z) { return z.im; }
+  {{HD}}inline static {{FType.Name}} real(const complex{{FType.Suffix}} &z) { return z.re; }
+  {{HD}}inline static {{FType.Name}} imag(const complex{{FType.Suffix}} &z) { return z.im; }
 
-  inline static {{FType.Name}} complex_norm(const complex{{FType.Suffix}} &z) { return z.re * z.re + z.im * z.im; }
-  inline static {{FType.Name}} complex_abs (const complex{{FType.Suffix}} &z) { return std::sqrt(complex_norm(z)); }
-  inline static complex{{FType.Suffix}} complex_sqrt(const complex{{FType.Suffix}} &z) 
+  {{HD}}inline static {{FType.Name}} complex_norm(const complex{{FType.Suffix}} &z) { return z.re * z.re + z.im * z.im; }
+  {{HD}}inline static {{FType.Name}} complex_abs (const complex{{FType.Suffix}} &z) { return std::sqrt(complex_norm(z)); }
+  {{HD}}inline static complex{{FType.Suffix}} complex_sqrt(const complex{{FType.Suffix}} &z) 
   {
     {{FType.Name}} n = complex_abs(z);
     {{FType.Name}} t1 = std::sqrt(0.5f * (n + std::abs(z.re)));
@@ -1210,21 +1236,21 @@ namespace LiteMath
   ///// Auxilary functions which are not in the core of library /////
   ///////////////////////////////////////////////////////////////////
   
-  inline static uint color_pack_rgba(const float4 rel_col)
+  {{HD}}inline static uint color_pack_rgba(const float4 rel_col)
   {
-    static const float4 const_255(255.0f);
+    {{STATIC}}const float4 const_255(255.0f);
     const uint4 rgba = to_uint32(rel_col*const_255);
     return (rgba[3] << 24) | (rgba[2] << 16) | (rgba[1] << 8) | rgba[0];
   }
 
-  inline static uint color_pack_bgra(const float4 rel_col)
+  {{HD}}inline static uint color_pack_bgra(const float4 rel_col)
   {
-    static const float4 const_255(255.0f);
+    {{STATIC}}const float4 const_255(255.0f);
     const uint4 rgba = to_uint32(shuffle_zyxw(rel_col)*const_255);
     return (rgba[3] << 24) | (rgba[2] << 16) | (rgba[1] << 8) | rgba[0];
   }
   
-  inline static float4 color_unpack_bgra(int packedColor)
+  {{HD}}inline static float4 color_unpack_bgra(int packedColor)
   {
     const int red   = (packedColor & 0x00FF0000) >> 16;
     const int green = (packedColor & 0x0000FF00) >> 8;
@@ -1233,7 +1259,7 @@ namespace LiteMath
     return float4((float)red, (float)green, (float)blue, (float)alpha)*(1.0f / 255.0f);
   }
 
-  inline static float4 color_unpack_rgba(int packedColor)
+  {{HD}}inline static float4 color_unpack_rgba(int packedColor)
   {
     const int blue  = (packedColor & 0x00FF0000) >> 16;
     const int green = (packedColor & 0x0000FF00) >> 8;
@@ -1248,7 +1274,7 @@ namespace LiteMath
   // Look At matrix creation
   // return the inverse view matrix
   //
-  static inline float4x4 lookAt(float3 eye, float3 center, float3 up)
+  static {{HD}}inline float4x4 lookAt(float3 eye, float3 center, float3 up)
   {
     float3 x, y, z; // basis; will make a rotation matrix
     z.x = eye.x - center.x;
@@ -1275,7 +1301,7 @@ namespace LiteMath
     return M;
   }
 
-  static inline float4x4 perspectiveMatrix(float fovy, float aspect, float zNear, float zFar)
+  static {{HD}}inline float4x4 perspectiveMatrix(float fovy, float aspect, float zNear, float zFar)
   {
     const float ymax = zNear * tanf(fovy * 3.14159265358979323846f / 360.0f);
     const float xmax = ymax * aspect;
@@ -1295,7 +1321,7 @@ namespace LiteMath
     return res;
   }
 
-  static inline float4x4 ortoMatrix(const float l, const float r, const float b, const float t, const float n, const float f)
+  static {{HD}}inline float4x4 ortoMatrix(const float l, const float r, const float b, const float t, const float n, const float f)
   {
     float4x4 res;
     res(0,0) = 2.0f / (r - l);
@@ -1319,7 +1345,7 @@ namespace LiteMath
 
   // http://matthewwellings.com/blog/the-new-vulkan-coordinate-system/
   //
-  static inline float4x4 OpenglToVulkanProjectionMatrixFix()
+  static {{HD}}inline float4x4 OpenglToVulkanProjectionMatrixFix()
   {
     float4x4 res;
     res(1,1) = -1.0f;
@@ -1331,11 +1357,11 @@ namespace LiteMath
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   
-  static inline float4 packFloatW(const float4& a, float data) { return blend(a, float4(data),            uint4{0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0}); }
-  static inline float4 packIntW(const float4& a, int data)     { return blend(a, as_float32(int4(data)),  uint4{0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0}); }
-  static inline float4 packUIntW(const float4& a, uint data)   { return blend(a, as_float32(uint4(data)), uint4{0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0}); }
-  static inline int    extractIntW(const float4& a)            { return as_int(a.w);  }
-  static inline uint   extractUIntW(const float4& a)           { return as_uint(a.w); }
+  static {{HD}}inline float4 packFloatW(const float4& a, float data) { return blend(a, float4(data),            uint4{0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0}); }
+  static {{HD}}inline float4 packIntW(const float4& a, int data)     { return blend(a, as_float32(int4(data)),  uint4{0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0}); }
+  static {{HD}}inline float4 packUIntW(const float4& a, uint data)   { return blend(a, as_float32(uint4(data)), uint4{0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0}); }
+  static {{HD}}inline int    extractIntW(const float4& a)            { return as_int(a.w);  }
+  static {{HD}}inline uint   extractUIntW(const float4& a)           { return as_uint(a.w); }
 
   /////////////////////////////////////////
   /////////////// Boxes stuff /////////////
@@ -1343,53 +1369,53 @@ namespace LiteMath
   
   struct Box4f 
   { 
-    inline Box4f()
+    {{HD}}inline Box4f()
     {
       boxMin = float4( +std::numeric_limits<float>::infinity() );
       boxMax = float4( -std::numeric_limits<float>::infinity() );   
     }
   
-    inline Box4f(const float4 a_bMin, const float4 a_bMax)
+    {{HD}}inline Box4f(const float4 a_bMin, const float4 a_bMax)
     {
       boxMin = a_bMin;
       boxMax = a_bMax;   
     }
   
-    inline void include(const LiteMath::float4 p) // please note that this function may override Start/Count pair, so use it carefully
+    {{HD}}inline void include(const LiteMath::float4 p) // please note that this function may override Start/Count pair, so use it carefully
     {                                           
       boxMin = LiteMath::min(boxMin, p);
       boxMax = LiteMath::max(boxMax, p);
     }
   
-    inline void include(const Box4f& b) // please note that this function may override Start/Count pair, so use it carefully
+    {{HD}}inline void include(const Box4f& b) // please note that this function may override Start/Count pair, so use it carefully
     {                                     
       boxMin = LiteMath::min(boxMin, b.boxMin);
       boxMax = LiteMath::max(boxMax, b.boxMax);
     } 
   
-    inline void intersect(const Box4f& a_box) 
+    {{HD}}inline void intersect(const Box4f& a_box) 
     {
       boxMin = LiteMath::max(boxMin, a_box.boxMin);
       boxMax = LiteMath::min(boxMax, a_box.boxMax);
     }
   
-    inline float surfaceArea() const
+    {{HD}}inline float surfaceArea() const
     {
       const float4 abc = boxMax - boxMin;
       return 2.0f*(abc[0]*abc[1] + abc[0]*abc[2] + abc[1]*abc[2]);
     }
   
-    inline float volume() const 
+    {{HD}}inline float volume() const 
     {
       const float4 abc = boxMax - boxMin;
       return abc[0]*abc[1]*abc[2];       // #TODO: hmul3
     }
   
-    inline void setStart(uint i) { boxMin = packUIntW(boxMin, uint(i)); }
-    inline void setCount(uint i) { boxMax = packUIntW(boxMax, uint(i)); }
-    inline uint getStart() const { return extractUIntW(boxMin); }
-    inline uint getCount() const { return extractUIntW(boxMax); }
-    inline bool isAxisAligned(int axis, float split) const { return (boxMin[axis] == boxMax[axis]) && (boxMin[axis]==split); }
+    {{HD}}inline void setStart(uint i) { boxMin = packUIntW(boxMin, uint(i)); }
+    {{HD}}inline void setCount(uint i) { boxMax = packUIntW(boxMax, uint(i)); }
+    {{HD}}inline uint getStart() const { return extractUIntW(boxMin); }
+    {{HD}}inline uint getCount() const { return extractUIntW(boxMax); }
+    {{HD}}inline bool isAxisAligned(int axis, float split) const { return (boxMin[axis] == boxMax[axis]) && (boxMin[axis]==split); }
   
     float4 boxMin; // as_int(boxMin4f.w) may store index of the object inside the box (or start index of the object sequence)
     float4 boxMax; // as_int(boxMax4f.w) may store size (count) of objects inside the box
@@ -1397,21 +1423,21 @@ namespace LiteMath
   
   struct Ray4f 
   {
-    inline Ray4f(){}
-    inline Ray4f(const float4& pos, const float4& dir) : posAndNear(pos), dirAndFar(dir) { }
-    inline Ray4f(const float4& pos, const float4& dir, float tNear, float tFar) : posAndNear(pos), dirAndFar(dir) 
+    {{HD}}inline Ray4f(){}
+    {{HD}}inline Ray4f(const float4& pos, const float4& dir) : posAndNear(pos), dirAndFar(dir) { }
+    {{HD}}inline Ray4f(const float4& pos, const float4& dir, float tNear, float tFar) : posAndNear(pos), dirAndFar(dir) 
     { 
       posAndNear = packFloatW(posAndNear, tNear);
       dirAndFar  = packFloatW(dirAndFar,  tFar);
     }
   
-    inline Ray4f(const float3& pos, const float3& dir, float tNear, float tFar) : posAndNear(to_float4(pos,tNear)), dirAndFar(to_float4(dir, tFar)) { }
+    {{HD}}inline Ray4f(const float3& pos, const float3& dir, float tNear, float tFar) : posAndNear(to_float4(pos,tNear)), dirAndFar(to_float4(dir, tFar)) { }
   
-    inline float getNear() const { return extract_3(posAndNear); }
-    inline float getFar()  const { return extract_3(dirAndFar); }
+    {{HD}}inline float getNear() const { return extract_3(posAndNear); }
+    {{HD}}inline float getFar()  const { return extract_3(dirAndFar); }
 
-    inline void  setNear(float tNear) { posAndNear = packFloatW(posAndNear, tNear); } 
-    inline void  setFar (float tFar)  { dirAndFar  = packFloatW(dirAndFar,  tFar); } 
+    {{HD}}inline void  setNear(float tNear) { posAndNear = packFloatW(posAndNear, tNear); } 
+    {{HD}}inline void  setFar (float tFar)  { dirAndFar  = packFloatW(dirAndFar,  tFar); } 
   
     float4 posAndNear;
     float4 dirAndFar;
@@ -1429,7 +1455,7 @@ namespace LiteMath
   \param  boxMax     - input box max
   \return (tnear, tfar); if tnear > tfar, no interection is found. 
   */
-  static inline float2 Ray4fBox4fIntersection(float4 rayPos, float4 rayDirInv, float4 boxMin, float4 boxMax)
+  static {{HD}}inline float2 Ray4fBox4fIntersection(float4 rayPos, float4 rayDirInv, float4 boxMin, float4 boxMax)
   {
     const float4 lo   = rayDirInv*(boxMin - rayPos);
     const float4 hi   = rayDirInv*(boxMax - rayPos);
@@ -1447,7 +1473,7 @@ namespace LiteMath
   \param  a_mProjInv - input inverse projection matrix
   \return Eye ray direction; the fourth component will contain +INF as tfar according to Ray4f tnear/tfar storage agreement 
   */
-  static inline float4 EyeRayDir4f(float x, float y, float w, float h, float4x4 a_mProjInv) // g_mViewProjInv
+  static {{HD}}inline float4 EyeRayDir4f(float x, float y, float w, float h, float4x4 a_mProjInv) // g_mViewProjInv
   {
     float4 pos = float4( 2.0f * (x + 0.5f) / w - 1.0f, 
                         -2.0f * (y + 0.5f) / h + 1.0f, 
@@ -1468,7 +1494,7 @@ namespace LiteMath
   \param  box2 - input second box
   \return overlaped volume bounding box. If no intersection found, return zero sized bounding box 
   */
-  inline Box4f BoxBoxOverlap(const Box4f& box1, const Box4f& box2)
+  {{HD}}inline Box4f BoxBoxOverlap(const Box4f& box1, const Box4f& box2)
   {
     Box4f tempBox1 = box1;
     Box4f tempBox2 = box2;
@@ -1511,7 +1537,7 @@ namespace LiteMath
       };
 
     /// Intersection of the ray with the box. Inputs ray origin and inverse direction, outputs natural coordinate for hits and the index of side hit
-    inline HitTestRes Intersection(const float3& origin, const float3& inv_dir, float min_t, float max_t) const;
+    {{HD}}inline HitTestRes Intersection(const float3& origin, const float3& inv_dir, float min_t, float max_t) const;
 
     /// Diagonal points
     float3 boxMin;
@@ -1605,18 +1631,18 @@ namespace LiteMath
 
   struct half4
   {
-    inline half4() : x(0), y(0), z(0), w(0) {}
-    inline half4(float a_x, float a_y, float a_z, float a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
+    {{HD}}inline half4() : x(0), y(0), z(0), w(0) {}
+    {{HD}}inline half4(float a_x, float a_y, float a_z, float a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
 
-    inline explicit half4(float a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
-    inline explicit half4(const float a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
-    inline explicit half4(float4 f4)   : x(f4.x), y(f4.y), z(f4.z), w(f4.w) {}
+    {{HD}}inline explicit half4(float a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
+    {{HD}}inline explicit half4(const float a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
+    {{HD}}inline explicit half4(float4 f4)   : x(f4.x), y(f4.y), z(f4.z), w(f4.w) {}
     
-    inline half4(half a_x, half a_y, half a_z, half a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
-    inline explicit half4(half a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
-    inline explicit half4(const half a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
+    {{HD}}inline half4(half a_x, half a_y, half a_z, half a_w) : x(a_x), y(a_y), z(a_z), w(a_w) {}
+    {{HD}}inline explicit half4(half a_val) : x(a_val), y(a_val), z(a_val), w(a_val) {}
+    {{HD}}inline explicit half4(const half a[4]) : x(a[0]), y(a[1]), z(a[2]), w(a[3]) {}
 
-    inline half& operator[](int i)  
+    {{HD}}inline half& operator[](int i)  
     {
       switch(i)
       {
@@ -1627,7 +1653,7 @@ namespace LiteMath
       };
     }
 
-    inline half  operator[](int i) const 
+    {{HD}}inline half  operator[](int i) const 
     {
       switch(i)
       {
@@ -1643,18 +1669,18 @@ namespace LiteMath
 
   struct half2
   {
-    inline half2() : x(0), y(0) {}
-    inline half2(float a_x, float a_y) : x(a_x), y(a_y) {}
+    {{HD}}inline half2() : x(0), y(0) {}
+    {{HD}}inline half2(float a_x, float a_y) : x(a_x), y(a_y) {}
 
-    inline explicit half2(float a_val) : x(a_val), y(a_val) {}
-    inline explicit half2(const float a[4]) : x(a[0]), y(a[1]) {}
-    inline explicit half2(float4 f4)   : x(f4.x), y(f4.y) {}
+    {{HD}}inline explicit half2(float a_val) : x(a_val), y(a_val) {}
+    {{HD}}inline explicit half2(const float a[4]) : x(a[0]), y(a[1]) {}
+    {{HD}}inline explicit half2(float4 f4)   : x(f4.x), y(f4.y) {}
     
-    inline half2(half a_x, half a_y) : x(a_x), y(a_y) {}
-    inline explicit half2(half a_val) : x(a_val), y(a_val) {}
-    inline explicit half2(const half a[4]) : x(a[0]), y(a[1]) {}
+    {{HD}}inline half2(half a_x, half a_y) : x(a_x), y(a_y) {}
+    {{HD}}inline explicit half2(half a_val) : x(a_val), y(a_val) {}
+    {{HD}}inline explicit half2(const half a[4]) : x(a[0]), y(a[1]) {}
 
-    inline half& operator[](int i)  
+    {{HD}}inline half& operator[](int i)  
     {
       switch(i)
       {
@@ -1663,7 +1689,7 @@ namespace LiteMath
       };
     }
 
-    inline half  operator[](int i) const 
+    {{HD}}inline half  operator[](int i) const 
     {
       switch(i)
       {
@@ -1675,24 +1701,24 @@ namespace LiteMath
     half x, y;
   };
 
-  static inline float2 to_float2(half2 v) { return float2(v.x, v.y); }
-  static inline float4 to_float4(half4 v) { return float4(v.x, v.y, v.z, v.w); }
+  static {{HD}}inline float2 to_float2(half2 v) { return float2(v.x, v.y); }
+  static {{HD}}inline float4 to_float4(half4 v) { return float4(v.x, v.y, v.z, v.w); }
   
-  static inline half   as_half(uint16_t x)
+  static {{HD}}inline half   as_half(uint16_t x)
   {
     half res; 
     memcpy((void*)&res, (void*)&x, sizeof(uint16_t)); 
     return res; 
   }
 
-  static inline uint16_t as_uint16(half x)
+  static {{HD}}inline uint16_t as_uint16(half x)
   {
     uint16_t res; 
     memcpy((void*)&res, (void*)&x, sizeof(uint16_t)); 
     return res; 
   }
 
-  static inline uint32_t f32tof16(float value) // Slang/HLSL sematric support
+  static {{HD}}inline uint32_t f32tof16(float value) // Slang/HLSL sematric support
   {
     half h(value); 
     uint16_t bits;
@@ -1700,7 +1726,7 @@ namespace LiteMath
     return static_cast<uint32_t>(bits); 
   }
 
-  static inline float f16tof32(uint32_t value) // Slang/HLSL sematric support
+  static {{HD}}inline float f16tof32(uint32_t value) // Slang/HLSL sematric support
   {
     uint16_t bits = static_cast<uint16_t>(value & 0xFFFF); 
     half h;
@@ -1713,15 +1739,15 @@ namespace LiteMath
 #ifdef _OPENMP
 #include <omp.h>
 #else
-static inline int omp_get_num_threads() { return 1; }
-static inline int omp_get_max_threads() { return 1; }
-static inline int omp_get_thread_num()  { return 0; }
+static {{HD}}inline int omp_get_num_threads() { return 1; }
+static {{HD}}inline int omp_get_max_threads() { return 1; }
+static {{HD}}inline int omp_get_thread_num()  { return 0; }
 #endif
 
 namespace LiteMath
 { 
   
-  static inline void InterlockedAdd(float& mem, float data) 
+  static {{HD}}inline void InterlockedAdd(float& mem, float data) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic
@@ -1729,7 +1755,7 @@ namespace LiteMath
     mem += data;
   }
 
-  static inline void InterlockedAdd(float& mem, float data, float& a_res) 
+  static {{HD}}inline void InterlockedAdd(float& mem, float data, float& a_res) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic capture
@@ -1743,7 +1769,7 @@ namespace LiteMath
     #endif
   }
 
-  static inline void InterlockedAdd(double& mem, double data) 
+  static {{HD}}inline void InterlockedAdd(double& mem, double data) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic
@@ -1751,7 +1777,7 @@ namespace LiteMath
     mem += data;
   }
 
-  static inline void InterlockedAdd(double& mem, double data, double& a_res) 
+  static {{HD}}inline void InterlockedAdd(double& mem, double data, double& a_res) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic capture
@@ -1765,7 +1791,7 @@ namespace LiteMath
     #endif
   }
 
-  static inline void InterlockedAdd(int& mem, int data) 
+  static {{HD}}inline void InterlockedAdd(int& mem, int data) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic
@@ -1773,7 +1799,7 @@ namespace LiteMath
     mem += data;
   }
 
-  static inline void InterlockedAdd(int& mem, int data, int& a_res) 
+  static {{HD}}inline void InterlockedAdd(int& mem, int data, int& a_res) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic capture
@@ -1787,7 +1813,7 @@ namespace LiteMath
     #endif
   }
 
-  static inline void InterlockedAdd(uint& mem, uint data) 
+  static {{HD}}inline void InterlockedAdd(uint& mem, uint data) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic
@@ -1795,7 +1821,7 @@ namespace LiteMath
     mem += data;
   }
 
-  static inline void InterlockedAdd(uint& mem, uint data, uint& a_res) 
+  static {{HD}}inline void InterlockedAdd(uint& mem, uint data, uint& a_res) 
   { 
     #ifdef _OPENMP
     #pragma omp atomic capture
@@ -1810,7 +1836,7 @@ namespace LiteMath
   }
 
   // atomic add of 3 floats into 3 consecutive cells; each channel is atomic separately, not the whole triple
-  static inline void InterlockedAdd3f(float* pMem, int offset, float3 data)
+  static {{HD}}inline void InterlockedAdd3f(float* pMem, int offset, float3 data)
   {
     #ifdef _OPENMP
     #pragma omp atomic
@@ -1827,7 +1853,7 @@ namespace LiteMath
   }
 
   template<typename IndexType>
-  static IndexType align(IndexType a_size, IndexType a_alignment)
+  static {{HD}}IndexType align(IndexType a_size, IndexType a_alignment)
   {
     if (a_size % a_alignment == 0)
       return a_size;
@@ -1885,6 +1911,32 @@ namespace LiteMath
   }
 };
 
+## if CUDA
+#if defined(__CUDACC__) || defined(__HIPCC__)
+namespace LiteMath
+{
+  // conversions to and from CUDA built-in types (vector_types.h), for code which uses both
+## for Tests in AllTests
+## for Test  in Tests.Tests
+  LM_HD inline ::{{Test.Type}} to_cuda(const {{Test.Type}} a) { return ::make_{{Test.Type}}({% for Coord in Test.XYZW %}a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}); }
+## endfor
+## endfor
+  LM_HD inline ::ushort4 to_cuda(const ushort4 a) { return ::make_ushort4(a.x, a.y, a.z, a.w); }
+  LM_HD inline ::ushort2 to_cuda(const ushort2 a) { return ::make_ushort2(a.x, a.y); }
+  LM_HD inline ::uchar4  to_cuda(const uchar4 a)  { return ::make_uchar4(a.x, a.y, a.z, a.w); }
+
+## for Tests in AllTests
+## for Test  in Tests.Tests
+  LM_HD inline {{Test.Type}} from_cuda(const ::{{Test.Type}} a) { return {{Test.Type}}({% for Coord in Test.XYZW %}a.{{Coord}}{% if loop.index1 != Test.VecLen %}, {% endif %}{% endfor %}); }
+## endfor
+## endfor
+  LM_HD inline ushort4 from_cuda(const ::ushort4 a) { return ushort4(a.x, a.y, a.z, a.w); }
+  LM_HD inline ushort2 from_cuda(const ::ushort2 a) { return ushort2(a.x, a.y); }
+  LM_HD inline uchar4  from_cuda(const ::uchar4 a)  { return uchar4(a.x, a.y, a.z, a.w); }
+};
+#endif
+## else
 #endif
 #endif
 #endif
+## endif

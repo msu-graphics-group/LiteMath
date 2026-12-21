@@ -2,7 +2,9 @@
 #include <iomanip>      // std::setfill, std::setw
 
 #include <vector>
-#include <string>  
+#include <string>
+#include <algorithm>
+#include <filesystem>
 
 #include <inja.hpp>
 
@@ -464,7 +466,38 @@ int main(int argc, const char** argv)
   ApplyJsonToTemplate("templates/tests.h",        "../tests/tests.h", data);
   ApplyJsonToTemplate("templates/tests_main.cpp", "../tests/tests_main.cpp", data);
   ApplyJsonToTemplate("templates/tests_matrix.cpp", "../tests/tests_matrix.cpp", data);
+  // LiteMath.h and extended/LiteMathCU.h are made from one template; LiteMathCU.h has the same types with all functions
+  // marked '__host__ __device__' (LM_HD) and the alignment of CUDA built-in vector types (LM_ALIGN*)
+  //
+  auto setAlignment = [&data](bool a_cuda)
+  {
+    for(auto& tests : data["AllTests"])
+    {
+      for(auto& test : tests["Tests"])
+      {
+        const int vecLen     = test["VecLen"];
+        const int scalarSize = (test["TypeS"] == "double") ? 8 : 4;
+        const int align      = (vecLen == 3) ? 0 : std::min(scalarSize*vecLen, 16); // as in CUDA vector_types.h
+        test["CudaAlign"]    = (a_cuda && align != 0) ? "LM_ALIGN" + std::to_string(align) + " " : std::string("");
+      }
+    }
+    data["AlignUshort4"] = a_cuda ? "LM_ALIGN8 " : "";
+    data["AlignUshort2"] = a_cuda ? "LM_ALIGN4 " : "";
+    data["AlignUchar4"]  = a_cuda ? "LM_ALIGN4 " : "";
+  };
+
+  data["CUDA"]   = false;
+  data["HD"]     = "";
+  data["STATIC"] = "static ";
+  setAlignment(false);
   ApplyJsonToTemplate("templates/lite_math.h",    "../LiteMath.h", data);
+
+  data["CUDA"]   = true;
+  data["HD"]     = "LM_HD ";
+  data["STATIC"] = "";
+  setAlignment(true);
+  std::filesystem::create_directories("../extended");
+  ApplyJsonToTemplate("templates/lite_math.h",    "../extended/LiteMathCU.h", data);
 
   return 0;
 }
