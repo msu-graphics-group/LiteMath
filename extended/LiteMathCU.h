@@ -2107,25 +2107,25 @@ inline __host__ __device__ float3x3 rotate3x3X(float phi)
 {
   float3x3 res;
   res.set_col(0, float3{1.0,      0.0,       0.0});
-  res.set_col(1, float3{0.0, +cos(phi),  +sin(phi)});
-  res.set_col(2, float3{0.0, -sin(phi),  +cos(phi)});
+  res.set_col(1, float3{0.0, (float)+cos(phi),  (float)+sin(phi)});
+  res.set_col(2, float3{0.0, (float)-sin(phi),  (float)+cos(phi)});
   return res;
 }
 
 inline __host__ __device__ float3x3 rotate3x3Y(float phi)
 {
     float3x3 res;
-  res.set_col(0, float3{+cos(phi), 0.0, -sin(phi)});
+  res.set_col(0, float3{(float)+cos(phi), 0.0, (float)-sin(phi)});
   res.set_col(1, float3{     0.0, 1.0,      0.0});
-  res.set_col(2, float3{+sin(phi), 0.0, +cos(phi)});
+  res.set_col(2, float3{(float)+sin(phi), 0.0, (float)+cos(phi)});
   return res;
 }
 
 inline __host__ __device__ float3x3 rotate3x3Z(float phi)
 {
   float3x3 res;
-  res.set_col(0, float3{+cos(phi), sin(phi), 0.0});
-  res.set_col(1, float3{-sin(phi), cos(phi), 0.0});
+  res.set_col(0, float3{(float)+cos(phi), (float)sin(phi), 0.0});
+  res.set_col(1, float3{(float)-sin(phi), (float)cos(phi), 0.0});
   res.set_col(2, float3{     0.0,     0.0, 1.0});
   return res;
 }
