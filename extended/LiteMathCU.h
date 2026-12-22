@@ -3678,11 +3678,126 @@ namespace LiteMath
 };
 
 #ifdef HALFFLOAT
-#include "half.hpp"
-
 namespace LiteMath
 { 
-  using half_float::half;
+  // IEEE 754 binary16 for host and device code (half_float::half of half.hpp is host only): 2 bytes, as half_float::half
+  // and '__half' of CUDA. Conversions round to nearest even; arithmetic is done in float and rounded to half, which gives
+  // the same results as half_float::half. As there, the constructor from float is explicit: 'h + 1.0f' is a float.
+  //
+  LM_HD inline uint16_t float_to_half_bits(float a_val)
+  {
+  #if defined(__CUDA_ARCH__)
+    uint16_t res;
+    asm("cvt.rn.f16.f32 %0, %1;" : "=h"(res) : "f"(a_val));
+    return res;
+  #elif defined(__HIP_DEVICE_COMPILE__)
+    const _Float16 h = (_Float16)a_val;
+    uint16_t res;
+    memcpy((void*)&res, (const void*)&h, sizeof(uint16_t));
+    return res;
+  #else
+    uint32_t x;
+    memcpy((void*)&x, (const void*)&a_val, sizeof(uint32_t));
+    const uint32_t sign = (x >> 16) & 0x8000u;
+    const uint32_t absx = x & 0x7FFFFFFFu;
+    if(absx >= 0x7F800000u)                                    // inf and NaN
+      return uint16_t(sign | ((absx > 0x7F800000u) ? (0x7E00u | ((absx >> 13) & 0x3FFu)) : 0x7C00u));
+    if(absx >= 0x477FF000u)                                    // rounds to 65536 and more: inf
+      return uint16_t(sign | 0x7C00u);
+    uint32_t res, rem, halfway;
+    if(absx < 0x38800000u)                                     // less than 2^-14: subnormal half or zero
+    {
+      if(absx <= 0x33000000u)                                  // 2^-25 and less: zero (2^-25 is a tie)
+        return uint16_t(sign);
+      const uint32_t shift = 126u - (absx >> 23);              // the unit of subnormal half is 2^-24
+      const uint32_t mant  = (absx & 0x7FFFFFu) | 0x800000u;
+      res     = mant >> shift;
+      rem     = mant & ((1u << shift) - 1u);
+      halfway = 1u << (shift - 1u);
+    }
+    else                                                       // normal: rebias the exponent, drop 13 bits of mantissa
+    {
+      res     = (absx - 0x38000000u) >> 13;
+      rem     = absx & 0x1FFFu;
+      halfway = 0x1000u;
+    }
+    if(rem > halfway || (rem == halfway && (res & 1u)))        // to nearest even, a carry goes to the exponent
+      res++;
+    return uint16_t(sign | res);
+  #endif
+  }
+
+  LM_HD inline float half_bits_to_float(uint16_t a_bits)
+  {
+  #if defined(__CUDA_ARCH__)
+    float res;
+    asm("cvt.f32.f16 %0, %1;" : "=f"(res) : "h"(a_bits));
+    return res;
+  #elif defined(__HIP_DEVICE_COMPILE__)
+    _Float16 h;
+    memcpy((void*)&h, (const void*)&a_bits, sizeof(uint16_t));
+    return (float)h;
+  #else
+    const uint32_t sign = uint32_t(a_bits & 0x8000u) << 16;
+    uint32_t exp  = (a_bits >> 10) & 0x1Fu;
+    uint32_t mant = a_bits & 0x3FFu;
+    uint32_t x;
+    if(exp == 0x1Fu)                                           // inf and NaN
+      x = sign | 0x7F800000u | (mant << 13);
+    else if(exp == 0)                                          // zero and subnormal: normalize
+    {
+      if(mant == 0)
+        x = sign;
+      else
+      {
+        exp = 113;
+        while((mant & 0x400u) == 0)
+        {
+          mant <<= 1;
+          exp--;
+        }
+        x = sign | (exp << 23) | ((mant & 0x3FFu) << 13);
+      }
+    }
+    else
+      x = sign | ((exp + 112u) << 23) | (mant << 13);
+    float res;
+    memcpy((void*)&res, (const void*)&x, sizeof(float));
+    return res;
+  #endif
+  }
+
+  struct half
+  {
+    LM_HD inline half() : bits(0) {}
+    LM_HD inline explicit half(float a_val) : bits(float_to_half_bits(a_val)) {}
+    LM_HD inline operator float() const { return half_bits_to_float(bits); }
+
+    LM_HD inline half& operator=(float a_val) { bits = float_to_half_bits(a_val); return *this; }
+    LM_HD inline half& operator+=(float a_val) { return *this = half(float(*this) + a_val); }
+    LM_HD inline half& operator-=(float a_val) { return *this = half(float(*this) - a_val); }
+    LM_HD inline half& operator*=(float a_val) { return *this = half(float(*this) * a_val); }
+    LM_HD inline half& operator/=(float a_val) { return *this = half(float(*this) / a_val); }
+    LM_HD inline half& operator++()            { return *this += 1.0f; }
+    LM_HD inline half& operator--()            { return *this -= 1.0f; }
+    LM_HD inline half  operator++(int)         { half old = *this; *this += 1.0f; return old; }
+    LM_HD inline half  operator--(int)         { half old = *this; *this -= 1.0f; return old; }
+
+    uint16_t bits;
+  };
+
+  LM_HD inline half operator+(half a) { return a; }
+  LM_HD inline half operator-(half a) { half res; res.bits = uint16_t(a.bits ^ 0x8000u); return res; }
+  LM_HD inline half operator+(half a, half b) { return half(float(a) + float(b)); }
+  LM_HD inline half operator-(half a, half b) { return half(float(a) - float(b)); }
+  LM_HD inline half operator*(half a, half b) { return half(float(a) * float(b)); }
+  LM_HD inline half operator/(half a, half b) { return half(float(a) / float(b)); }
+  LM_HD inline bool operator==(half a, half b) { return float(a) == float(b); }
+  LM_HD inline bool operator!=(half a, half b) { return float(a) != float(b); }
+  LM_HD inline bool operator< (half a, half b) { return float(a) <  float(b); }
+  LM_HD inline bool operator> (half a, half b) { return float(a) >  float(b); }
+  LM_HD inline bool operator<=(half a, half b) { return float(a) <= float(b); }
+  LM_HD inline bool operator>=(half a, half b) { return float(a) >= float(b); }
 
   struct half4
   {
@@ -3773,21 +3888,8 @@ namespace LiteMath
     return res; 
   }
 
-  static LM_HD inline uint32_t f32tof16(float value) // Slang/HLSL sematric support
-  {
-    half h(value); 
-    uint16_t bits;
-    std::memcpy((void*)&bits, &h, sizeof(bits)); 
-    return static_cast<uint32_t>(bits); 
-  }
-
-  static LM_HD inline float f16tof32(uint32_t value) // Slang/HLSL sematric support
-  {
-    uint16_t bits = static_cast<uint16_t>(value & 0xFFFF); 
-    half h;
-    std::memcpy((void*)&h, &bits, sizeof(bits));
-    return static_cast<float>(h);
-  }
+  static LM_HD inline uint32_t f32tof16(float value)    { return static_cast<uint32_t>(float_to_half_bits(value)); } // Slang/HLSL sematric support
+  static LM_HD inline float    f16tof32(uint32_t value) { return half_bits_to_float(static_cast<uint16_t>(value & 0xFFFF)); }
 };
 #endif
 
