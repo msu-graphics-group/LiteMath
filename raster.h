@@ -55,6 +55,7 @@ namespace LiteRS
 
   enum class CullMode   : uint32_t { NONE = 0, FRONT = 1, BACK = 2 };                         ///< as VkCullModeFlagBits
   enum class FrontFace  : uint32_t { COUNTER_CLOCKWISE = 0, CLOCKWISE = 1 };                  ///< as VkFrontFace
+  enum class PolygonMode: uint32_t { FILL = 0, LINE = 1, POINT = 2 };                         ///< as VkPolygonMode
   enum class CompareOp  : uint32_t { NEVER = 0, LESS = 1, EQUAL = 2, LESS_OR_EQUAL = 3,
                                      GREATER = 4, NOT_EQUAL = 5, GREATER_OR_EQUAL = 6, ALWAYS = 7 }; ///< as VkCompareOp
   enum class BlendMode  : uint32_t { NONE = 0, ALPHA = 1, ADD = 2 };
@@ -119,6 +120,7 @@ namespace LiteRS
     Viewport    viewport;
     CullMode    cullMode     = CullMode::NONE;
     FrontFace   frontFace    = FrontFace::COUNTER_CLOCKWISE;
+    PolygonMode polygonMode  = PolygonMode::FILL;
     bool        depthTest    = true;    ///< as in Vulkan, depth is written only when the depth test is enabled
     bool        depthWrite   = true;
     CompareOp   depthCompare = CompareOp::LESS;
@@ -262,6 +264,7 @@ namespace LiteRS
       float             vpOffset[3];
       CullMode          cullMode;
       FrontFace         frontFace;
+      PolygonMode       polygonMode;
       bool              depthTest;
       bool              depthWrite;
       CompareOp         depthCompare;
@@ -316,6 +319,7 @@ namespace LiteRS
       t.scissor      = Intersect(vpRect, Rect{0, 0, t.width, t.height});
       t.cullMode     = a_pipe.cullMode;
       t.frontFace    = a_pipe.frontFace;
+      t.polygonMode  = a_pipe.polygonMode;
       t.depthTest    = a_pipe.depthTest && (t.depth != nullptr);
       t.depthWrite   = a_pipe.depthWrite;
       t.depthCompare = a_pipe.depthCompare;
@@ -333,6 +337,7 @@ namespace LiteRS
     {
       int64_t A[3], B[3], C[3];
       int64_t bias[3];   ///< top-left fill rule: pixel is inside if E_i + bias[i] >= 0 for all i
+      int64_t X[3], Y[3];///< screen space vertex positions in sub-pixel units (aligned with z, invW, attr)
       float   invArea;
       float   z[3];      ///< screen space depth
       float   invW[3];
@@ -434,13 +439,16 @@ namespace LiteRS
       }
 
       int64_t area = (X[1] - X[0])*(Y[2] - Y[0]) - (Y[1] - Y[0])*(X[2] - X[0]);
-      if(area == 0)
+      if(area == 0 && a_tgt.polygonMode == PolygonMode::FILL)
         return false;
 
-      // Vulkan: a = -0.5*sum(x_i*y_(i+1) - x_(i+1)*y_i) = -area/2, COUNTER_CLOCKWISE triangle is front facing if a > 0
-      const bool isFront = (a_tgt.frontFace == FrontFace::COUNTER_CLOCKWISE) ? (area < 0) : (area > 0);
-      if((a_tgt.cullMode == CullMode::BACK && !isFront) || (a_tgt.cullMode == CullMode::FRONT && isFront))
-        return false;
+      if(area != 0)
+      {
+        // Vulkan: a = -0.5*sum(x_i*y_(i+1) - x_(i+1)*y_i) = -area/2, COUNTER_CLOCKWISE triangle is front facing if a > 0
+        const bool isFront = (a_tgt.frontFace == FrontFace::COUNTER_CLOCKWISE) ? (area < 0) : (area > 0);
+        if((a_tgt.cullMode == CullMode::BACK && !isFront) || (a_tgt.cullMode == CullMode::FRONT && isFront))
+          return false;
+      }
 
       int idx[3] = {0, 1, 2};
       if(area < 0) // make area positive, then edge functions are positive inside
@@ -459,11 +467,13 @@ namespace LiteRS
         t.B[i]    = dx;
         t.C[i]    = dy*X[ia] - dx*Y[ia];
         t.bias[i] = (dy < 0 || (dy == 0 && dx > 0)) ? 0 : -1; // top or left edge includes pixels exactly on it
+        t.X[i]    = X[idx[i]];
+        t.Y[i]    = Y[idx[i]];
         t.z[i]    = z[idx[i]];
         t.invW[i] = invW[idx[i]];
         t.attr[i] = v[idx[i]]->attr;
       }
-      t.invArea = float(1.0/double(area));
+      t.invArea = (area == 0) ? 0.0f : float(1.0/double(area));
 
       const int64_t minX = std::min(X[0], std::min(X[1], X[2]));
       const int64_t maxX = std::max(X[0], std::max(X[1], X[2]));
@@ -497,6 +507,101 @@ namespace LiteRS
       for(int i = 1; i + 1 < num; i++)
         if(SetupTriangle(poly[0], poly[i], poly[i + 1], a_tgt, tri))
           a_out.push_back(tri);
+    }
+
+    /// rasterizes triangle edges as 1-pixel lines inside a_rect
+    template<typename V, typename FragFn>
+    static void RasterizeLines(const Triangle<V>& t, const Rect& a_rect, FragFn& a_frag)
+    {
+      const double invSub = 1.0 / double(SUBPIXEL_ONE);
+      for(int e = 0; e < 3; e++)
+      {
+        int    ia = e;
+        int    ib = (e + 1) % 3;
+        const double x0 = double(t.X[ia]) * invSub;
+        const double y0 = double(t.Y[ia]) * invSub;
+        const double x1 = double(t.X[ib]) * invSub;
+        const double y1 = double(t.Y[ib]) * invSub;
+
+        const bool xMajor = std::abs(x1 - x0) >= std::abs(y1 - y0);
+        double m0 = xMajor ? x0 : y0;
+        double m1 = xMajor ? x1 : y1;
+        double n0 = xMajor ? y0 : x0;
+        double n1 = xMajor ? y1 : x1;
+        const int rM0 = xMajor ? a_rect.x0 : a_rect.y0;
+        const int rM1 = xMajor ? a_rect.x1 : a_rect.y1;
+        const int rN0 = xMajor ? a_rect.y0 : a_rect.x0;
+        const int rN1 = xMajor ? a_rect.y1 : a_rect.x1;
+
+        if(m0 > m1) { std::swap(ia, ib); std::swap(m0, m1); std::swap(n0, n1); }
+        const double dm = m1 - m0;
+        const double dn = n1 - n0;
+
+        // single point case
+        if(dm == 0.0)
+        {
+          const int m = int(std::floor(m0));
+          const int n = int(std::floor(n0));
+          if(m >= rM0 && m < rM1 && n >= rN0 && n < rN1)
+          {
+            float b[3] = {};
+            b[ia] = 1.0f;
+            a_frag(xMajor ? m : n, xMajor ? n : m, b[0], b[1], b[2]);
+          }
+          continue;
+        }
+
+        // Clip u in [0, 1] against minor-axis interval
+        double u0 = 0.0, u1 = 1.0;
+        if(dn != 0.0)
+        {
+          double t0 = (double(rN0) - n0) / dn;
+          double t1 = (double(rN1) - n0) / dn;
+          if(t0 > t1) 
+            std::swap(t0, t1);
+          u0 = std::max(u0, t0);
+          u1 = std::min(u1, t1);
+          if(u0 > u1) 
+            continue;
+        }
+        else if (n0 < double(rN0) || n0 >= double(rN1))
+        {
+          continue;
+        }
+
+        const int    mStart = std::max(rM0,     int(std::floor(m0 + u0 * dm)));
+        const int    mEnd   = std::min(rM1 - 1, int(std::floor(m0 + u1 * dm)));
+        const double invDm  = 1.0 / dm;
+        for(int m = mStart; m <= mEnd; m++)
+        {
+          const double u = std::clamp((double(m) + 0.5 - m0) * invDm, 0.0, 1.0);
+          const int    n = int(std::floor(n0 + u * dn));
+          if(n >= rN0 && n < rN1)
+          {
+            float b[3] = {};
+            b[ia] = float(1.0 - u);
+            b[ib] = float(u);
+            a_frag(xMajor ? m : n, xMajor ? n : m, b[0], b[1], b[2]);
+          }
+        }
+      }
+    }
+
+    /// rasterizes triangle vertices as 1-pixel points inside a_rect
+    template<typename V, typename FragFn>
+    static void RasterizePoint(const Triangle<V>& t, const Rect& a_rect, FragFn& a_frag)
+    {
+      for(int i = 0; i < 3; i++)
+      {
+        const int x = int(FloorDiv(t.X[i], SUBPIXEL_ONE));
+        const int y = int(FloorDiv(t.Y[i], SUBPIXEL_ONE));
+        if(x >= a_rect.x0 && x < a_rect.x1 && y >= a_rect.y0 && y < a_rect.y1)
+        {
+          float b[3] = {0.0f, 0.0f, 0.0f};
+          b[i] = 1.0f;
+          a_frag(x, y, b[0], b[1], b[2]);
+        }
+      }
     }
 
     /// edge function values at the center of pixel (x,y)
@@ -602,13 +707,23 @@ namespace LiteRS
       }
     }
 
-    /// rasterizes triangle inside a_clip rectangle choosing the algorithm by triangle size
+    /// rasterizes triangle inside a_clip rectangle choosing the algorithm by polygon mode and triangle size
     template<typename V, typename FragFn>
-    static void Rasterize(const Triangle<V>& t, const Rect& a_clip, const CPUSettings& a_settings, FragFn& a_frag)
+    static void Rasterize(PolygonMode mode, const CPUSettings& a_settings, const Triangle<V>& t, const Rect& a_clip, FragFn& a_frag)
     {
       const Rect r = Intersect(t.bbox, a_clip);
       if(r.x0 >= r.x1 || r.y0 >= r.y1)
         return;
+      if(mode == PolygonMode::LINE)
+      {
+        RasterizeLines(t, r, a_frag);
+        return;
+      }
+      if(mode == PolygonMode::POINT)
+      {
+        RasterizePoint(t, r, a_frag);
+        return;
+      }
       const int  bboxArea = (t.bbox.x1 - t.bbox.x0)*(t.bbox.y1 - t.bbox.y0);
       const bool perPixel = (a_settings.algo == RasterAlgo::PIXEL) || (a_settings.algo == RasterAlgo::AUTO && bboxArea < a_settings.smallTriArea);
       if(perPixel)
@@ -740,7 +855,7 @@ namespace LiteRS
         for(const auto& tri : a_tris)
         {
           auto frag = [&](int x, int y, float b0, float b1, float b2) { a_pixel(tri, x, y, b0, b1, b2); };
-          Rasterize(tri, sc, a_settings, frag);
+          Rasterize(a_tgt.polygonMode, a_settings, tri, sc, frag);
         }
         return;
       }
@@ -764,7 +879,7 @@ namespace LiteRS
         {
           const Triangle<V>& tri = a_tris[triId];
           auto frag = [&](int x, int y, float b0, float b1, float b2) { a_pixel(tri, x, y, b0, b1, b2); };
-          Rasterize(tri, bin, a_settings, frag);
+          Rasterize(a_tgt.polygonMode, a_settings, tri, bin, frag);
         }
       }
     }
@@ -809,7 +924,7 @@ namespace LiteRS
           {
             const Triangle<V>& tri = a_tris[a_ids[k]];
             auto frag = [&](int x, int y, float b0, float b1, float b2) { shadePixel(tri, x, y, b0, b1, b2); };
-            Rasterize(tri, a_bin, a_pipe.cpu, frag);
+            Rasterize(a_pipe.polygonMode, a_pipe.cpu, tri, a_bin, frag);
           }
         });
         return;
